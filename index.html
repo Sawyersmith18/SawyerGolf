@@ -1038,7 +1038,7 @@ window.stack100 = function (el, D, segs, colors, rightText, labelW) {
 };
 // Per-18 only when at least 9 shared holes; otherwise the raw score over the holes played together
 GY.p18 = (d, who) => { if (!d.shared) return '—'; return d.shared >= 9 ? GY.sign(d[who + 'Per18'], 1) : `${GY.sign(d[who + 'ToPar'])} (${d.shared} holes)`; };
-GY.openRound = (id) => { GY.set({ round: id }); setTimeout(() => document.getElementById('roundcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
+GY.openRound = (id) => { GY.set({ round: id }); setTimeout(() => document.getElementById('roundcard')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50); };
 GY.whole = (d) => (!d.wholeHoles ? '—' : d.wholeHoles >= 9 ? GY.sign(d.wholePer18, 1) : `${GY.sign(d.wholeToPar)} (${d.wholeHoles} holes)`);
 GY.redIf = (v) => (v != null && v < 0 ? ' gy-under' : '');
 window.RSEGS = RES.map((r) => [r, RES_LABEL[r]]);
@@ -1218,8 +1218,8 @@ dash.draw('zoom', (el) => {
   plays.forEach((pl) => { const pts = [[0, 0], pl.from, pl.fin].filter((v, k) => k !== 1 || pl.land).map(P);
     trails.append('path').attr('d', 'M' + pts.map((v) => v.join(',')).join('L')).style('stroke', 'var(--color-fg)').attr('stroke-opacity', p.mapRound ? 0.7 : 0.14).attr('stroke-width', p.mapRound ? 1.6 : 1); });
   const dots = svg.append('g');
-  const addDot = (pl, v, r, fill, ring) => dots.append('circle').attr('cx', P(v)[0]).attr('cy', P(v)[1]).attr('r', r).attr('fill', fill).style('stroke', ring || '#fff').attr('stroke-width', 1.2)
-    .on('pointermove', (ev) => tip.show(ev, tipOf(pl))).on('pointerleave', () => tip.hide());
+  const addDot = (pl, v, r, fill, ring) => dots.append('circle').attr('cx', P(v)[0]).attr('cy', P(v)[1]).attr('r', r).attr('fill', fill).style('stroke', ring || '#fff').attr('stroke-width', 1.2).style('cursor', 'pointer')
+    .on('pointermove', (ev) => tip.show(ev, [...tipOf(pl), 'Click to open the scorecard'])).on('pointerleave', () => tip.hide()).on('click', () => { tip.hide(); GY.openRound(pl.h.roundId); });
   plays.forEach((pl) => { if (pl.land) addDot(pl, pl.land, p.mapRound ? 6 : 4.6, colorBy === 'approach' ? MARK_COLOR[GY.mark(pl.h.drive)] : colOf(pl, 'land')); });
   plays.forEach((pl) => addDot(pl, pl.fin, p.mapRound ? 6 : 4, colorBy === 'drive' ? RES_COLOR[pl.h.result] : colOf(pl, 'fin')));
   // Side panel
@@ -1297,7 +1297,7 @@ dash.draw('maps', (el) => {
         .attr('cx', (x, i) => P(alongPath(q, x.yards))[0] + (((i * 53) % 21) - 10) * 0.8)
         .attr('cy', (x, i) => P(alongPath(q, x.yards))[1] + (((i * 31) % 9) - 4) * 0.6).attr('r', 3.3)
         .attr('fill', (x) => MARK_COLOR[GY.mark(x.approach)]).style('stroke', '#fff').attr('stroke-width', 0.9)
-        .on('pointermove', (ev, x) => tip.show(ev, dotTip(x))).on('pointerleave', () => tip.hide());
+        .style('cursor', 'pointer').on('pointermove', (ev, x) => tip.show(ev, [...dotTip(x), 'Click to open the scorecard'])).on('pointerleave', () => tip.hide()).on('click', (ev, x) => { ev.stopPropagation(); tip.hide(); GY.openRound(x.roundId); });
     } else {
       const top = 18, usable = h - top - 14, ys = usable / maxLen;
       const yG = top + 8, yTee = Math.min(h - 6, top + len * ys), cx = w / 2;
@@ -1311,7 +1311,7 @@ dash.draw('maps', (el) => {
       svg.append('g').selectAll('circle').data(shots).join('circle')
         .attr('cx', (x, i) => cx + (((i * 53) % 21) - 10) * (all ? 2.4 : 1.1)).attr('cy', (x) => Math.min(h - 4, yG + x.yards * ys)).attr('r', all ? 3 : 3.5)
         .attr('fill', (x) => MARK_COLOR[GY.mark(x.approach)]).style('stroke', 'var(--color-panel)').attr('stroke-width', 0.8)
-        .on('pointermove', (ev, x) => tip.show(ev, dotTip(x))).on('pointerleave', () => tip.hide());
+        .style('cursor', 'pointer').on('pointermove', (ev, x) => tip.show(ev, [...dotTip(x), 'Click to open the scorecard'])).on('pointerleave', () => tip.hide()).on('click', (ev, x) => { ev.stopPropagation(); tip.hide(); GY.openRound(x.roundId); });
     }
     card.appendChild(svg.node()); wrap.appendChild(card);
   });
@@ -1471,8 +1471,9 @@ dash.draw('par3', (el) => {
     svg.append('line').attr('x1', c).attr('x2', c).attr('y1', c).attr('y2', c - 14).style('stroke', '#fff'); svg.append('path').attr('d', `M${c},${c - 14} l7,2.5 l-7,2.5 z`).attr('fill', '#d63a3a');
     d.H.forEach((x, i) => { const m = GY.mark(x.approach); const ang = (i * 137.5 * Math.PI) / 180; const jr = ((i * 7919) % 100) / 100;
       const r = m === 'Good' ? 4 + jr * 22 : m === 'OK' ? 32 + jr * 10 : m === 'Bad' ? 47 + jr * 16 : 20 + jr * 20;
-      svg.append('circle').attr('cx', c + Math.cos(ang) * r).attr('cy', c + Math.sin(ang) * r).attr('r', 3.6).attr('fill', RES_COLOR[x.result]).style('stroke', '#fff').attr('stroke-width', 1)
-        .on('pointermove', (ev) => tip.show(ev, [`${x.course} #${x.hole}, ${GY.date(x.date)}`, `${x.yards ?? x.length} yds, tee shot ${m.toLowerCase()}`, `${RES_LABEL[x.result]} (${x.score})`])).on('pointerleave', () => tip.hide()); });
+      svg.append('circle').attr('cx', c + Math.cos(ang) * r).attr('cy', c + Math.sin(ang) * r).attr('r', 4.2).attr('fill', RES_COLOR[x.result]).style('stroke', '#fff').attr('stroke-width', 1).style('cursor', 'pointer')
+        .on('pointermove', (ev) => tip.show(ev, [`${x.course} #${x.hole}, ${GY.date(x.date)}`, `${x.yards ?? x.length} yds, tee shot ${m.toLowerCase()}`, `${RES_LABEL[x.result]} (${x.score})`, 'Click to open the scorecard'])).on('pointerleave', () => tip.hide())
+        .on('click', (ev) => { ev.stopPropagation(); tip.hide(); GY.openRound(x.roundId); }); });
     const stats = document.createElement('p'); stats.className = 'gy-note'; stats.textContent = `Good ${GY.pct(d.good)} · OK ${GY.pct(d.ok)} · Bad ${GY.pct(d.bad)} · Birdie ${GY.pct(d.birdie + d.eagle)}`;
     const hd = document.createElement('div'); hd.className = 'gy-mh'; hd.append(h, s); card.append(hd, svg.node(), stats); wrap.appendChild(card); });
   el.replaceChildren(wrap, tip.node);
