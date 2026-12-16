@@ -232,6 +232,9 @@ section[id] { scroll-margin-top: 110px; }
 .gy-big { font-weight: 600; letter-spacing: -0.03em; }
 .gy-label, .gy-kicker { font-weight: 500; }
 .gy-big, .gy-num, .gy-table td, .gy-sc td, .gy-chart text, .gy-zstat b, .gy-mstrip { font-variant-numeric: tabular-nums; }
+.gy-dnawrap { display: grid; grid-template-columns: minmax(280px, 440px) 1fr; gap: 24px; align-items: center; }
+@media (max-width: 760px) { .gy-dnawrap { grid-template-columns: 1fr; } }
+.gy-dnat td:first-child { color: var(--gy-mut); }
 </style>
 
 <div class="gy">
@@ -1550,14 +1553,14 @@ dash.draw('dnaPick', (el) => {
   if (!GY.status(el, ['courseDNA'])) return; const D = dash.data('courseDNA').data; const p = dash.params(); const cs = D.map((d) => d.course);
   const cur = [p.dnaA || cs[0], p.dnaB || cs[1], p.dnaC || ''];
   const labs = ['Course A', 'Course B', 'Course C']; const keys = ['dnaA', 'dnaB', 'dnaC'];
-  el.replaceChildren(...labs.map((l, i) => { const lab = document.createElement('label'); const sw = document.createElement('i'); sw.className = 'gy-sw'; sw.style.background = DNA_COL[i]; lab.append(sw, ' ' + l);
+  el.replaceChildren(...labs.map((l, i) => { const lab = document.createElement('label'); const sw = document.createElement('i'); sw.className = 'gy-sw'; sw.style.background = DNA_COL[i]; const ls = document.createElement('span'); ls.append(sw, ' ' + l); lab.append(ls);
     const s = document.createElement('select'); s.className = 'dash-select'; if (i === 2) s.appendChild(new Option('None', '')); cs.forEach((c) => s.appendChild(new Option(c, c))); s.value = cur[i] || ''; s.onchange = () => GY.set({ [keys[i]]: s.value || (i === 2 ? null : s.value) }); lab.appendChild(s); return lab; }));
 });
 dash.draw('dna', (el) => {
   if (!GY.status(el, ['courseDNA'])) return; const D = dash.data('courseDNA').data; if (D.length < 2) return GY.empty(el, 'Needs two courses with at least 18 holes in view.');
   const p = dash.params(); const pick = [p.dnaA || D[0].course, p.dnaB || D[1].course, p.dnaC].filter((c, i, a) => c && a.indexOf(c) === i).map((c) => D.find((d) => d.course === c)).filter(Boolean);
   const norm = DNA_AX.map(([, f]) => { const v = D.map(f).filter((x) => x != null); return d3.scaleLinear().domain(d3.extent(v)).range([0.12, 1]).clamp(true); });
-  const W = Math.min(el.clientWidth || 520, 520), H = W * 0.86, cx = W / 2, cy = H / 2 + 6, R = Math.min(W, H) / 2 - 58;
+  const W = 440, H = 380, cx = W / 2, cy = H / 2 + 4, R = 138;
   const ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / DNA_AX.length;
   const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Course DNA radar');
   [0.25, 0.5, 0.75, 1].forEach((t) => svg.append('path').attr('d', 'M' + DNA_AX.map((_, i) => [cx + Math.cos(ang(i)) * R * t, cy + Math.sin(ang(i)) * R * t].join(',')).join('L') + 'Z').attr('fill', 'none').style('stroke', 'var(--cds-chart-grid, var(--gy-line))'));
@@ -1568,7 +1571,22 @@ dash.draw('dna', (el) => {
     svg.append('path').attr('d', 'M' + pts.map((q) => q.join(',')).join('L') + 'Z').attr('fill', DNA_COL[k]).attr('fill-opacity', 0.14).attr('stroke', DNA_COL[k]).attr('stroke-width', 2);
     pts.forEach((q, i) => svg.append('circle').attr('cx', q[0]).attr('cy', q[1]).attr('r', 4).attr('fill', DNA_COL[k]).style('stroke', 'var(--color-panel)')
       .on('pointermove', (ev) => { const [lab, f] = DNA_AX[i]; const v = f(d); tip.show(ev, [d.course, `${lab}: ${v == null ? '—' : ['Scoring', 'Par 3s', 'Par 5s'].includes(lab) ? GY.sign(-v, lab === 'Scoring' ? 1 : 2) + (lab === 'Scoring' ? ' per 18' : ' per hole') : GY.pct(v)}`]); }).on('pointerleave', () => tip.hide())); });
-  el.replaceChildren(svg.node(), tip.node);
+  svg.style('width', '100%').style('max-width', W + 'px').style('display', 'block').style('margin', '0 auto');
+  // Actual numbers beside the radar
+  const fmtAx = (lab, v) => (v == null ? '—' : lab === 'Scoring' ? GY.sign(-v, 1) : ['Par 3s', 'Par 5s'].includes(lab) ? GY.sign(-v, 2) : GY.pct(v));
+  const t = document.createElement('table'); t.className = 'gy-table gy-dnat gy-nosort'; const hr = document.createElement('tr'); hr.append(document.createElement('th'));
+  pick.forEach((d, k) => { const th = document.createElement('th'); th.className = 'gy-num'; const sw = document.createElement('i'); sw.className = 'gy-sw'; sw.style.background = DNA_COL[k]; th.append(sw, ' ' + d.course.replace("John's Island Club", 'JI')); hr.append(th); });
+  const thd = document.createElement('thead'); thd.append(hr); t.append(thd); const tb = document.createElement('tbody');
+  const rowsDef = [['Holes on cards', (d) => d.holes, (v) => v], ...DNA_AX.map(([lab, f]) => [lab === 'Scoring' ? 'Per 18' : lab === 'Par 3s' ? 'Par 3 average' : lab === 'Par 5s' ? 'Par 5 average' : lab, f, (v) => fmtAx(lab, v), lab])];
+  rowsDef.forEach(([lab, f, fm, key]) => { const tr = document.createElement('tr'); tr.style.cursor = 'default'; const th = document.createElement('td'); th.textContent = lab; tr.append(th);
+    const vals = pick.map((d) => f(d)); const best = key ? d3.max(vals.filter((v) => v != null)) : null;
+    pick.forEach((d, k) => { const td = document.createElement('td'); td.className = 'gy-num'; const v = vals[k]; td.textContent = fm(v); if (key && pick.length > 1 && v != null && v === best) td.style.fontWeight = '700';
+      if (key && ['Scoring', 'Par 3s', 'Par 5s'].includes(key) && v != null && -v < 0) td.classList.add('gy-under'); tr.append(td); }); tb.append(tr); });
+  t.append(tb); const tw = document.createElement('div'); tw.className = 'gy-tablewrap'; tw.append(t);
+  const note = document.createElement('p'); note.className = 'gy-note'; note.textContent = 'Bold is the better course on each line. On the radar, further out is better, scaled between your worst and best course on that stat.';
+  const side = document.createElement('div'); side.append(tw, note);
+  const wrap = document.createElement('div'); wrap.className = 'gy-dnawrap'; wrap.append(svg.node(), side);
+  el.replaceChildren(wrap, tip.node);
 });
 dash.draw('difficulty', (el) => {
   const byTee = dash.params().diffBy !== 'course'; const src = byTee ? 'teeSets' : 'courseDNA';
@@ -1680,7 +1698,7 @@ dash.draw('partnerRows', (el) => {
     rows.sort((a, b) => { const x = val(a.cells[st.i]), y = val(b.cells[st.i]); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
       const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)); return st.dir * c; });
     table._busy = true; rows.forEach((r) => tb.appendChild(r)); table._busy = false; };
-  const setup = (table) => { if (table._sortable) return; table._sortable = true; const ths = [...(table.tHead?.rows[0]?.cells || [])];
+  const setup = (table) => { if (table._sortable || table.classList.contains('gy-nosort')) return; table._sortable = true; const ths = [...(table.tHead?.rows[0]?.cells || [])];
     ths.forEach((th, i) => { th.dataset.sort = ''; th.tabIndex = 0; th.setAttribute('role', 'columnheader');
       const go = () => { const cur = table._sort; const dir = cur && cur.i === i ? -cur.dir : 1; table._sort = { i, dir };
         ths.forEach((h) => h.removeAttribute('aria-sort')); th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending'); apply(table); };
