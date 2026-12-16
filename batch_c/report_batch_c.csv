@@ -14,7 +14,7 @@ Grand Cypress GC New,none,no golf course area found near the coordinates or by n
 Orange County National (Panther Lake),ok,,,0,,way/727848182,Orange County National Golf Center & Lodge,name search,0.75,14.8,18,212,Panther,
 Grandover Resort & Conference Center,none,no golf course area found near the coordinates or by name search,,,,,,,,,,,,
 Sunset Ridge Country Club,none,"course area found, but no holes are drawn in OpenStreetMap",,0,,way/188462985,Sunset Ridge Country Club,name,1.0,1.9,0,0,,
-Desert Mountain Club (Geronimo),ok,,,0,,relation/6154344,Desert Mountain Renegade Golf Course,name,0.67,3.4,18,205,,
+Desert Mountain Club (Geronimo),none,"OpenStreetMap returned the Renegade course (relation 6154344), not Geronimo; rows dropped. Geronimo is in research_hole_maps.csv from golfcore",,0,,relation/6154344,Desert Mountain Renegade Golf Course,name,0.67,3.4,18,205,,
 Palm Aire Country Club (Cypress),ok,,,0,,relation/5462846,Palm Aire Country Club,name,1.0,6.0,18,138,Cypress,
 Danville Country Club,none,no golf course area found near the coordinates or by name search,,,,,,,,,,,,
 Niagara Falls Country Club,partial,only holes 17 of 18 are drawn in OpenStreetMap,,0,,relation/12898242,Niagara Falls Country Club,name,1.0,0.2,17,166,,
