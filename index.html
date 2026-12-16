@@ -70,17 +70,18 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); fon
 <meta name="dash-one-writer">
 <meta name="dash-form" content="dashboard">
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 #dash-root { --dash-gutter: 0; }
 .gy {
   --gy-bg: var(--color-bg); --gy-panel: var(--color-panel); --gy-panel2: var(--color-bg); --gy-line: var(--color-border-line); --gy-fg: var(--color-fg); --gy-mut: var(--color-fg-muted); --gy-soft: color-mix(in srgb, var(--gy-accent) 12%, transparent);
-  --gy-accent: #1f7a4d; --gy-under: #d63a3a; --gy-over: #2a56a6; --gy-red: var(--gy-accent); --gy-red-hi: var(--gy-accent);
-  color: var(--gy-fg); font-family: var(--font-anthropic-sans);
+  --gy-font: 'Inter', 'Inter var', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; --gy-accent: #1f7a4d; --gy-under: #d63a3a; --gy-over: #2a56a6; --gy-red: var(--gy-accent); --gy-red-hi: var(--gy-accent);
+  color: var(--gy-fg); font-family: var(--gy-font); -webkit-font-smoothing: antialiased;
   padding: var(--cds-pad-xl, 24px); display: flex; flex-direction: column; gap: var(--cds-gap-xl);
 }
 .gy * { box-sizing: border-box; }
 .gy-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--cds-gap-md); border-bottom: 1px solid var(--gy-line); padding-bottom: var(--cds-pad-md); }
 .gy-kicker { color: var(--gy-accent); font-size: var(--cds-font-size-caption); text-transform: uppercase; letter-spacing: .14em; margin: 0 0 var(--cds-gap-xs); font-weight: var(--cds-font-weight-medium); }
-.gy-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; line-height: 1.1; }
+.gy-title { font-family: var(--gy-font); font-weight: 700; letter-spacing: -0.025em; font-size: var(--cds-font-size-title); margin: 0; line-height: 1.1; }
 .gy-lede { font-size: var(--cds-font-size-heading); line-height: 1.45; margin: 0; max-width: 64ch; }
 .gy-lede b { color: var(--gy-fg); font-weight: var(--cds-font-weight-medium); }
 .gy-card { background: var(--gy-panel); border: 1px solid var(--gy-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
@@ -91,7 +92,7 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); fon
 .gy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--cds-gap-md); }
 .gy-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
 .gy-kpi .gy-label { color: var(--gy-mut); font-size: var(--cds-font-size-caption); margin: 0; text-transform: uppercase; letter-spacing: .06em; }
-.gy-kpi .gy-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: var(--cds-gap-xs) 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gy-kpi .gy-big { font-family: var(--gy-font); font-weight: 600; letter-spacing: -0.03em; font-size: var(--cds-font-size-title); margin: var(--cds-gap-xs) 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gy-kpi .gy-sub { color: var(--gy-mut); font-size: var(--cds-font-size-caption); margin: 0; }
 .gy-filters { background: var(--gy-panel); border: 1px solid var(--gy-line);  border-radius: var(--cds-radius); padding: var(--cds-pad-md); }
 .gy-filters summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); align-items: baseline; font-weight: var(--cds-font-weight-medium); }
@@ -112,7 +113,7 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); fon
 .gy-chart { position: relative; min-height: 220px; }
 .gy-chart.gy-short { min-height: 80px; }
 .gy-chart svg { display: block; width: 100%; overflow: visible; }
-.gy-chart text, .gy-map text { fill: var(--gy-mut); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.gy-chart text, .gy-map text { fill: var(--gy-mut); font-size: var(--cds-font-size-caption); font-family: var(--gy-font); }
 .gy-chart .gy-val { fill: var(--gy-fg); font-variant-numeric: tabular-nums; }
 .gy-chart .domain, .gy-chart .tick line { stroke: var(--cds-chart-axis, var(--gy-line)); }
 .gy-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover, var(--color-panel)); border: 1px solid var(--cds-border, var(--gy-line)); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 9px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 6; color: var(--gy-fg); }
@@ -126,7 +127,7 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); fon
 .gy-row label { display: flex; flex-direction: column; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--gy-mut); min-width: 180px; }
 .gy-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
 .gy-stat p { margin: 0; }
-.gy-stat .gy-big { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: 4px 0; }
+.gy-stat .gy-big { font-family: var(--gy-font); font-weight: 600; letter-spacing: -0.03em; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: 4px 0; }
 .gy-stat .gy-label { color: var(--gy-mut); font-size: var(--cds-font-size-caption); }
 .gy-tablewrap { overflow-x: auto; }
 .gy-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
@@ -157,7 +158,7 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); fon
 .gy-zside { flex: 1 1 200px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; align-content: start; }
 .gy-zside .gy-note, .gy-zside .gy-zres { grid-column: 1 / -1; }
 .gy-zstat span { display: block; font-size: var(--cds-font-size-caption); color: var(--gy-mut); text-transform: uppercase; letter-spacing: .06em; }
-.gy-zstat b { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 26px; }
+.gy-zstat b { font-family: var(--gy-font); font-weight: 600; letter-spacing: -0.02em; font-size: 26px; }
 .gy-zstat small { display: block; color: var(--gy-mut); font-size: var(--cds-font-size-caption); }
 .gy-map.gy-sel { border-color: var(--gy-accent); box-shadow: 0 0 0 1px var(--gy-accent); }
 .gy-sc { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-caption); }
@@ -225,6 +226,12 @@ section[id] { scroll-margin-top: 110px; }
 .gy-prounds { margin: 14px 0 4px; padding: 14px; border: 1px solid var(--gy-line); border-radius: var(--cds-radius); background: var(--gy-soft); }
 .gy-prounds .gy-row { justify-content: space-between; align-items: center; }
 .gy-h2h.gy-sel { border-color: var(--gy-accent); box-shadow: inset 0 0 0 1px var(--gy-accent); }
+
+.gy-h2 { font-weight: 600; letter-spacing: -0.015em; }
+.gy-h3 { font-weight: 600; }
+.gy-big { font-weight: 600; letter-spacing: -0.03em; }
+.gy-label, .gy-kicker { font-weight: 500; }
+.gy-big, .gy-num, .gy-table td, .gy-sc td, .gy-chart text, .gy-zstat b, .gy-mstrip { font-variant-numeric: tabular-nums; }
 </style>
 
 <div class="gy">
