@@ -11,6 +11,7 @@ Append a row to `raw/hole_map_requests.csv` (in Carolina-scoreboard, or any CSV 
 | `course` | The name exactly as it should appear in `pro_hole_maps.csv`. Put a sub-course in brackets, e.g. `Omni La Costa (Champions)`. |
 | `location` | `City, State` or `City, Country`. Used for the name search. |
 | `approx_lat`, `approx_lon` | Rough coordinates. Within a few km is fine. |
+| `card_pars`, `card_yards` | Optional but recommended. Pars as one string (`454344534...`) and yards as a comma list. They turn on the scorecard check (below). |
 | `osm` | Optional. Leave blank. Use it only to force a boundary (see step 4). |
 
 The other columns (player, priority, and so on) are ignored. A row that names two courses with ` / ` is skipped. Give each course its own row instead.
@@ -37,6 +38,7 @@ Add `--all` to rebuild every course from scratch.
 
 - **status:** `ok` (18 holes), `partial` (some holes), `none` (no holes), or `skipped` (two courses in one row).
 - **osm / osm_name / matched_by / km_from_given:** the boundary used and how it was found. A match more than about 5 km away is worth a glance.
+- **card_fit:** with card columns, the share of holes whose mapped length fits the card's pattern (0–1). It's used to choose between routings on resorts with several courses. Below 0.6, the status becomes `mismatch` (probably the wrong course or routing). `nines` says `swapped` when the map numbers the nines the other way round.
 - **notes:** flags shared boundaries ("area holds 2 routings…") and holes drawn twice.
 
 ## 4. Fix misses

@@ -22,7 +22,9 @@ Steps for each requested course:
  3. Write points in yards from the boundary's centre (x east, y north), the same format as SawyerGolf's holeMaps.
 Usage: python3 pro_hole_maps.py <requests.csv> <out.csv> <report.csv> [--all]
   Incremental by default: courses already ok / partial in the report are kept; only new rows and earlier misses
-  are fetched. An optional `osm` column in the requests CSV (e.g. way/123456) forces a course's boundary.
+  are fetched. Optional card_pars (e.g. 454344534443545345) and card_yards (comma list) columns turn on the
+  scorecard check (card_fit, from Carolina-scoreboard's osm_hole_maps.py): it picks between routings and marks a
+  map whose hole lengths don't fit the card as status `mismatch`. An optional `osm` column in the requests CSV (e.g. way/123456) forces a course's boundary.
   See HOLE_MAPS.md in SawyerGolf for the full how-to."""
 import csv, json, math, os, re, subprocess, sys, time
 CACHE = os.environ.get('OSM_CACHE', '/home/user/osm/pro/')
@@ -236,9 +238,32 @@ def build(name, lat, lon, location='', osm=''):
         if h2 and not (h1 and h2[3]['id'] == h1[3]['id']): hits.append(h2)
     if not hits: return None, 'no golf course area found near the coordinates or by name search'
     results = [build_from(name, h) for h in hits]
-    best = max(results, key=lambda r: (r[1]['holes'], r[1]['name_score']))
+    fits = lambda r: (r[1]['card_fit'] if r[1]['card_fit'] is not None else 0.5)
+    best = max(results, key=lambda r: (r[1]['holes'] >= 9, round(fits(r), 1), r[1]['holes'], r[1]['name_score']))
     if 'routings' in best[1]['notes']: ROUTE_USE[best[1]['osm']] = ROUTE_USE.get(best[1]['osm'], 0) + 1
     return best
+
+CARD = {}   # course -> {hole: card yards} and {hole: par}, from requests.csv
+def plen(p): return sum(math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) for i in range(len(p) - 1))
+def card_fit(name, lens):
+    """How well mapped hole lengths (yards, by hole number) fit the card. Maps run from the back tee and the player plays
+    shorter tees, so the test is the pattern: each hole within 15% of the course-wide ratio. Without card yards,
+    par 3s should be the short holes. Returns (score 0-1, holes compared, nines swapped?)."""
+    yd, par = CARD.get(name, ({}, {}))
+    def fit(swap):
+        f = (lambda h: h + 9 if h <= 9 else h - 9) if swap else (lambda h: h)
+        pr = [(lens[f(h)], y) for h, y in yd.items() if f(h) in lens]
+        if len(pr) >= 6:
+            k = sorted(a / b for a, b in pr)[len(pr) // 2]
+            return sum(abs(a / b / k - 1) < 0.15 for a, b in pr) / len(pr), len(pr)
+        pp = [(lens[f(h)], p) for h, p in par.items() if f(h) in lens]
+        if len(pp) >= 6: return sum((a < 260) == (p == 3) for a, p in pp) / len(pp), len(pp)
+        return None, 0
+    a, b = fit(False), fit(True)
+    if a[0] is None: return None, 0, False
+    if b[0] is not None and b[0] >= a[0] + 0.25: return b[0], b[1], True
+    return a[0], a[1], False
+
 
 ROUTE_USE = {}   # (osm type, id) -> how many rows have already taken a routing from this area
 
@@ -311,6 +336,8 @@ def build_from(name, hit):
             rts = rts[:1]
         if len(rts) > 1:
             key = f"{e['type']}/{e['id']}"; i = ROUTE_USE.get(key, 0) % len(rts)
+            sc_r = [card_fit(name, {r: plen([P(q) for q in cs]) for r, (_, _, cs) in rt.items()})[0] for rt in rts]
+            if any(v is not None for v in sc_r): i = max(range(len(rts)), key=lambda j: sc_r[j] or 0); note.append('routing chosen by the scorecard')
             if sp and sp.get('home'):   # the routing whose first tee and 9th and 18th greens sit nearest the clubhouse
                 i = min(range(len(rts)), key=lambda j: sum(dist_m(q, sp['home']) for q in
                         [rts[j][min(rts[j])][2][0], rts[j][max(rts[j])][2][-1]] + ([rts[j][9][2][-1]] if 9 in rts[j] else [])))
@@ -345,7 +372,8 @@ def build_from(name, hit):
             if kd == 'water' and len(p) > 60: p = dp(p, 6)
             rows.append([name, '', kd, '|'.join(map(str, sorted(near))), ' '.join(f'{x} {y}' for x, y in p), f'{src}; way {wid}'])
             nf += 1
-    info = dict(osm=f"{e['type']}/{e['id']}", osm_name=osm_name, matched_by=how, name_score=round(sc, 2), km_from_given=round(dkm, 1),
+    cf, cn_, sw = card_fit(name, {r: plen(p) for r, p in hp.items()})
+    info = dict(card_fit=cf, card_holes=cn_, nines='swapped' if sw else '', osm=f"{e['type']}/{e['id']}", osm_name=osm_name, matched_by=how, name_score=round(sc, 2), km_from_given=round(dkm, 1),
                 holes=len(holes), features=nf, sub_course=pick_cn or '', notes='; '.join(note[:4]) + ('…' if len(note) > 4 else ''))
     return rows, info
 
@@ -353,6 +381,10 @@ if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]; flags = {a for a in sys.argv[1:] if a.startswith('--')}
     req, out, rep = args[:3]
     R = list(csv.DictReader(open(req, encoding='utf-8')))
+    for r in R:   # optional scorecard columns: card_pars like 454344534... and card_yards like 410,385,...
+        yd = {i + 1: int(y) for i, y in enumerate((r.get('card_yards') or '').split(',')) if y.strip().isdigit()}
+        par = {i + 1: int(p) for i, p in enumerate(r.get('card_pars') or '') if p.isdigit()}
+        CARD[r['course']] = (yd, par)
     rows, report = [], []
     # Incremental by default: keep courses already mapped (ok / partial / skipped) in the existing out + report files,
     # and only fetch rows that are new or had no hole data last time. --all rebuilds everything.
@@ -363,7 +395,8 @@ if __name__ == '__main__':
         for x in csv.DictReader(open(out, encoding='utf-8')): old_rows.setdefault(x['course'], []).append([x[k] for k in ('course', 'hole', 'kind', 'near', 'pts', 'source')])
         osm_set = {r['course']: r.get('osm', '') for r in R}
         for c, x in old_rep.items():
-            if x['status'] in ('ok', 'partial', 'skipped') and not (osm_set.get(c) and osm_set[c] != x.get('osm')):
+            fit_bad = x.get('card_fit') not in (None, '') and float(x['card_fit']) < 0.6
+            if x['status'] in ('ok', 'partial', 'skipped') and not fit_bad and not (osm_set.get(c) and osm_set[c] != x.get('osm')):
                 keep[c] = (x, old_rows.get(c, []))
                 if 'routing' in (x.get('notes') or ''): ROUTE_USE[x['osm']] = ROUTE_USE.get(x['osm'], 0) + 1
     for r in R:
@@ -380,11 +413,14 @@ if __name__ == '__main__':
         rows += res
         st = 'ok' if info['holes'] >= 18 else 'partial' if info['holes'] else 'none'
         reason = '' if st == 'ok' else (f"only holes {info['holes']} of 18 are drawn in OpenStreetMap" if info['holes'] else 'course area found, but no holes are drawn in OpenStreetMap')
+        if info['card_fit'] is not None and info['card_fit'] < 0.6 and st != 'none':
+            st = 'mismatch'; reason = f"hole lengths don't match the scorecard ({round(100 * info['card_fit'])}% of {info['card_holes']} holes); probably the wrong course or routing"
+        if info['card_fit'] is not None: info['card_fit'] = round(info['card_fit'], 2)
         report.append(dict(course=name, status=st, reason=reason, **info))
         print(f"{st:7} {name} -> {info['osm_name']} ({info['osm']}, {info['matched_by']}, {info['km_from_given']} km) holes {info['holes']} feats {info['features']} {info['sub_course']} {info['notes']}", flush=True)
     with open(out, 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f, lineterminator='\n'); w.writerow(['course', 'hole', 'kind', 'near', 'pts', 'source']); w.writerows(rows)
-    keys = ['course', 'status', 'reason', 'osm', 'osm_name', 'matched_by', 'name_score', 'km_from_given', 'holes', 'features', 'sub_course', 'notes']
+    keys = ['course', 'status', 'reason', 'card_fit', 'card_holes', 'nines', 'osm', 'osm_name', 'matched_by', 'name_score', 'km_from_given', 'holes', 'features', 'sub_course', 'notes']
     with open(rep, 'w', newline='', encoding='utf-8') as f:
         w = csv.DictWriter(f, fieldnames=keys, lineterminator='\n', extrasaction='ignore'); w.writeheader(); w.writerows(report)
     print(len(rows), 'rows;', sum(1 for x in report if x['status'] == 'ok'), 'ok,', sum(1 for x in report if x['status'] == 'partial'), 'partial,', sum(1 for x in report if x['status'] in ('none', 'skipped')), 'none or skipped')
