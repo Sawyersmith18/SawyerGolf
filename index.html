@@ -398,7 +398,7 @@ section[id] { scroll-margin-top: 110px; }
 
   <section id="strokes">
     <h2 class="gy-h2">Where the Strokes Go</h2>
-    <p class="gy-note">Every stroke over par on your scorecards, put on the first shot you marked bad, then the first one marked OK. "Good drive and approach" is strokes lost even when both shots were good, which means chips and putts. Birdies give strokes back. Shown per 18 holes, so the bars add up to your average. Hover a bar to see how many of those holes had a missed par putt. Switch Group By to "Drive and approach together" to see every combination, like bad drive then good approach, with birdies counted inside each; click one to filter the page to those holes.</p>
+    <p class="gy-note">Every stroke over par on your scorecards, put on the first shot you marked bad, then the first one marked OK. "Good drive and approach" is strokes lost even when both shots were good, which means chips and putts. Birdies give strokes back. Shown per 18 holes and sorted biggest first: blue bars cost you strokes, red bars saved them, and together they add up to your average at the top. Hover a bar to see how many of those holes had a missed par putt. Switch Group By to "Drive and approach together" to see every combination, like bad drive then good approach, with birdies counted inside each; click one to filter the page to those holes.</p>
     <div class="gy-grid">
       <div class="gy-card" id="leak-card" data-embeddable style="grid-column: 1 / -1">
         <h3 class="gy-h3">Strokes Over Par Per 18, by Cause</h3>
@@ -1344,19 +1344,22 @@ dash.draw('leak', (el) => {
   const combo = dash.params().leakBy === 'combo'; const src = combo ? 'leakCombo' : 'leak';
   if (!GY.status(el, [src])) return; const D = dash.data(src).data; if (!D.length) return GY.empty(el);
   const W = el.clientWidth || 600, rowH = 30, m = { t: 4, r: 46, b: 20, l: combo ? 196 : 172 }, H = m.t + m.b + D.length * rowH;
-  let acc = 0; const steps = D.map((d) => { if (d.cause === 'Your average') return { ...d, a: 0, b: d.per18, total: true }; const a = acc; acc += d.per18; return { ...d, a, b: acc }; });
-  const x = d3.scaleLinear().domain(d3.extent(steps.flatMap((s) => [s.a, s.b, 0]))).nice().range([m.l, W - m.r]);
+  const tot = D.find((d) => d.cause === 'Your average');
+  const rows = D.filter((d) => d !== tot).sort((p, q) => q.per18 - p.per18);
+  const steps = [...(tot ? [{ ...tot, total: true }] : []), ...rows];
+  const x = d3.scaleLinear().domain(d3.extent(steps.flatMap((s) => [s.per18, 0]))).nice().range([m.l, W - m.r]);
   const y = d3.scaleBand().domain(steps.map((s) => s.cause)).range([m.t, H - m.b]).padding(0.25);
-  const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Waterfall of strokes over par per 18 by cause');
+  const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Strokes over par per 18 by cause, each bar from zero, largest first');
   svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickFormat((v) => GY.sign(v)));
+  if (tot) { const ys = y(steps[1] ? steps[1].cause : tot.cause) - (y.step() - y.bandwidth()) / 2; svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', ys).attr('y2', ys).style('stroke', 'var(--gy-line)').attr('stroke-dasharray', '3 3'); }
   svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference, var(--color-fg-muted))');
-  svg.append('g').selectAll('text').data(steps).join('text').attr('x', m.l - 8).attr('y', (s) => y(s.cause) + y.bandwidth() / 2 + 4).attr('text-anchor', 'end').text((s) => s.cause);
+  svg.append('g').selectAll('text').data(steps).join('text').attr('x', m.l - 8).attr('y', (s) => y(s.cause) + y.bandwidth() / 2 + 4).attr('text-anchor', 'end').style('font-weight', (s) => (s.total ? 600 : null)).style('fill', (s) => (s.total ? 'var(--gy-fg)' : null)).text((s) => s.cause);
   const tip = GY.tip(el);
-  svg.append('g').selectAll('rect').data(steps).join('rect').attr('x', (s) => x(Math.min(s.a, s.b))).attr('width', (s) => Math.max(1, Math.abs(x(s.b) - x(s.a)))).attr('y', (s) => y(s.cause)).attr('height', y.bandwidth())
+  svg.append('g').selectAll('rect').data(steps).join('rect').attr('x', (s) => x(Math.min(0, s.per18))).attr('width', (s) => Math.max(1, Math.abs(x(s.per18) - x(0)))).attr('y', (s) => y(s.cause)).attr('height', y.bandwidth()).attr('rx', 2)
     .style('fill', (s) => (s.total ? 'var(--color-fg)' : s.per18 < 0 ? UNDER : s.cause === 'Not marked' ? '#b9bdb4' : OVER))
     .on('pointermove', (ev, s) => tip.show(ev, [s.cause, `${GY.sign(s.per18, 2)} per 18`, `${GY.sign(s.strokes)} strokes on ${s.holes} holes`, ...(s.missedPar ? [`${s.missedPar} of those had a missed par putt`] : []), ...(s.cause === 'Good drive and approach' ? ['Both shots good, still over par: chips and putts'] : []), ...(combo && s.holes && !s.total ? [`${GY.sign(s.avg, 2)} per hole, ${s.birdies} birdies`, ...(s.cause !== 'Not marked' ? ['Click to filter the page to these holes'] : [])] : [])])).on('pointerleave', () => tip.hide())
     .style('cursor', (s) => (combo && s.appr ? 'pointer' : null)).on('click', (ev, s) => { if (!combo || !s.appr) return; tip.hide(); GY.set({ drive: s.drive || null, appr: s.appr, par: s.par || null }); });
-  svg.append('g').selectAll('text').data(steps).join('text').attr('class', 'gy-val').attr('x', (s) => x(Math.max(s.a, s.b)) + 5).attr('y', (s) => y(s.cause) + y.bandwidth() / 2 + 4).text((s) => GY.sign(s.per18, 1));
+  svg.append('g').selectAll('text').data(steps).join('text').attr('class', 'gy-val').attr('x', (s) => (s.per18 < 0 ? x(s.per18) - 5 : x(Math.max(0, s.per18)) + 5)).attr('text-anchor', (s) => (s.per18 < 0 ? 'end' : 'start')).attr('y', (s) => y(s.cause) + y.bandwidth() / 2 + 4).text((s) => GY.sign(s.per18, 1));
   el.replaceChildren(svg.node(), tip.node);
 });
 window.stack100 = function (el, D, segs, colors, rightText, labelW) {
