@@ -688,6 +688,17 @@ dash.calc('fh', {
       .filter((h) => GY.passHole(h, p));
   },
 });
+dash.calc('fhAll', {
+  title: 'Holes in view, every course',
+  description: 'Like holes in view, but ignoring the course and tees filters, so course comparisons always show every course.',
+  inputs: ['holes'],
+  fn: (holes) => {
+    const p = { ...dash.params(), course: null, tees: null }, y = GY.year(holes);
+    return holes.filter((h) => h.year === y).map((h) => ({ ...h, par: +h.par, score: +h.score, toPar: +h.toPar, hole: +h.hole, length: num(h.length), hcp: num(h.hcp),
+      yards: num(h.yards), prevToPar: num(h.prevToPar), tempF: num(h.tempF), windMph: num(h.windMph), rainIn: num(h.rainIn), roundHoles: num(h.roundHoles) }))
+      .filter((h) => GY.passHole(h, p));
+  },
+});
 dash.calc('kpis', {
   title: 'Headline numbers',
   description: 'Total to par over rounds in view; per 18, birdies and par-or-better share over holes in view; best regular 18-hole score.',
@@ -990,18 +1001,18 @@ dash.draw('calendar', (el) => {
   if (!GY.status(el, ['cal'])) return; const D = dash.data('cal').data; if (!D.length) return GY.empty(el, 'No rounds match these filters.');
   const byDay = d3.rollup(D, (v) => v.slice().sort((a, b) => (a.per18 ?? 99) - (b.per18 ?? 99)), (d) => d.date);
   const days = [...byDay.keys()].sort(); const t0 = d3.utcMonday.floor(new Date(days[0] + 'T00:00:00Z')), t1 = new Date(days[days.length - 1] + 'T00:00:00Z');
-  const weeks = d3.utcMonday.count(t0, t1) + 1, W = el.clientWidth || 600, gap = 2, cell = Math.max(7, Math.min(18, Math.floor((W - 26) / weeks) - gap)), top = 16;
-  const VW = Math.max(W, 26 + weeks * (cell + gap));
+  const weeks = d3.utcMonday.count(t0, t1) + 1, W = el.clientWidth || 600, gap = 2, cell = Math.max(10, Math.min(24, Math.floor((W - 30) / weeks) - gap)), top = 16;
+  const VW = Math.max(W, 30 + weeks * (cell + gap));
   const svg = d3.create('svg').attr('viewBox', `0 0 ${VW} ${top + 7 * (cell + gap)}`).attr('role', 'img').attr('aria-label', 'Calendar of days played, colored by score');
-  ['Mon', 'Wed', 'Fri'].forEach((l, i) => svg.append('text').attr('x', 0).attr('y', top + (i * 2) * (cell + gap) + cell - 1).style('font-size', '9px').text(l));
-  const pos = (s) => { const d = new Date(s + 'T00:00:00Z'); return { x: 26 + d3.utcMonday.count(t0, d) * (cell + gap), y: top + ((d.getUTCDay() + 6) % 7) * (cell + gap) }; };
-  d3.utcMonth.range(d3.utcMonth.ceil(t0), t1).forEach((mm) => svg.append('text').attr('x', 26 + d3.utcMonday.count(t0, mm) * (cell + gap)).attr('y', 10).text(d3.utcFormat('%b')(mm)));
+  ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((l, i) => svg.append('text').attr('x', 0).attr('y', top + i * (cell + gap) + cell - 2).style('font-size', Math.min(10, cell - 1) + 'px').text(l));
+  const pos = (s) => { const d = new Date(s + 'T00:00:00Z'); return { x: 30 + d3.utcMonday.count(t0, d) * (cell + gap), y: top + ((d.getUTCDay() + 6) % 7) * (cell + gap) }; };
+  d3.utcMonth.range(d3.utcMonth.ceil(t0), t1).forEach((mm) => svg.append('text').attr('x', 30 + d3.utcMonday.count(t0, mm) * (cell + gap)).attr('y', 10).text(d3.utcFormat('%b')(mm)));
   const sel = dash.params().round; const tip = GY.tip(el);
   svg.append('g').selectAll('rect').data(days).join('rect').attr('x', (d) => pos(d).x).attr('y', (d) => pos(d).y).attr('width', cell).attr('height', cell).attr('rx', 2).style('cursor', 'pointer')
     .attr('fill', (d) => GY.toParColor(byDay.get(d)[0].per18 == null ? null : byDay.get(d)[0].per18 / 18))
     .style('stroke', (d) => (byDay.get(d).some((r) => r.id === sel) ? 'var(--color-fg)' : 'none')).attr('stroke-width', 2)
     .on('pointermove', (ev, d) => tip.show(ev, [GY.date(d), ...byDay.get(d).map((r) => `${r.course}: ${GY.sign(r.toPar)} over ${r.holes || '?'} holes${r.hasCard === 'yes' ? '' : ' (no card)'}`)]))
-    .on('pointerleave', () => tip.hide()).on('click', (ev, d) => GY.set({ round: byDay.get(d)[0].id }));
+    .on('pointerleave', () => tip.hide()).on('click', (ev, d) => { tip.hide(); GY.openRound(byDay.get(d)[0].id); });
   el.replaceChildren(svg.node(), tip.node);
 });
 </script>
@@ -1532,7 +1543,7 @@ dash.draw('recap', (el) => { if (!GY.status(el, ['recap'])) return; const D = da
 // Course DNA radar, difficulty scatter and best 18 by course
 dash.calc('courseDNA', {
   title: 'Course DNA', description: 'Per course with at least 18 scorecard holes in view: scoring, birdie rate, par-or-better rate, good drives, good approaches, par 3 and par 5 scoring, and average hole length.',
-  inputs: ['fh'],
+  inputs: ['fhAll'],
   fn: (fh) => d3.groups(fh, (h) => h.course).filter(([, H]) => H.length >= 18).map(([c, H]) => {
     const dr = H.filter((h) => h.par !== 3 && h.drive), ap = H.filter((h) => h.approach), p3 = H.filter((h) => h.par === 3), p5 = H.filter((h) => h.par === 5), L = H.filter((h) => h.length != null);
     return { course: c, holes: H.length, per18: d3.mean(H, (h) => h.toPar) * 18, birdie: H.filter((h) => h.toPar < 0).length / H.length, pob: H.filter((h) => h.toPar <= 0).length / H.length,
@@ -1542,7 +1553,7 @@ dash.calc('courseDNA', {
 });
 dash.calc('teeSets', {
   title: 'Tee sets', description: 'Per course and tee set with at least 9 scorecard holes in view: holes, per-18 scoring and the 18-hole length of those tees.',
-  inputs: ['fh'],
+  inputs: ['fhAll'],
   fn: (fh) => d3.groups(fh, (h) => h.course + '|' + (h.tees || 'Unknown')).filter(([, H]) => H.length >= 9).map(([k, H]) => { const [course, tees] = k.split('|'); const L = H.filter((h) => h.length != null);
     return { course, tees, label: tees === 'Unknown' ? course : `${course} · ${tees}`, holes: H.length, rounds: new Set(H.map((h) => h.roundId)).size, per18: d3.mean(H, (h) => h.toPar) * 18, length: L.length ? d3.mean(L, (h) => h.length) * 18 : null }; })
     .sort((a, b) => b.holes - a.holes).map((d, i, A) => (d.tees === 'Unknown' && A.some((x) => x.course === d.course && x.tees !== 'Unknown') ? { ...d, label: `${d.course} · tees not noted` } : d)),
@@ -1551,14 +1562,14 @@ window.DNA_AX = [['Scoring', (d) => -d.per18], ['Birdies', (d) => d.birdie], ['P
 window.DNA_COL = ['#1f7a4d', '#8a4fd1', '#d4950a'];
 dash.draw('dnaPick', (el) => {
   if (!GY.status(el, ['courseDNA'])) return; const D = dash.data('courseDNA').data; const p = dash.params(); const cs = D.map((d) => d.course);
-  const cur = [p.dnaA || cs[0], p.dnaB || cs[1], p.dnaC || ''];
+  const cur = [p.dnaA || (cs.includes(p.course) ? p.course : cs[0]), p.dnaB || (cs.find((c) => c !== (p.dnaA || (cs.includes(p.course) ? p.course : cs[0])))), p.dnaC || ''];
   const labs = ['Course A', 'Course B', 'Course C']; const keys = ['dnaA', 'dnaB', 'dnaC'];
   el.replaceChildren(...labs.map((l, i) => { const lab = document.createElement('label'); const sw = document.createElement('i'); sw.className = 'gy-sw'; sw.style.background = DNA_COL[i]; const ls = document.createElement('span'); ls.append(sw, ' ' + l); lab.append(ls);
     const s = document.createElement('select'); s.className = 'dash-select'; if (i === 2) s.appendChild(new Option('None', '')); cs.forEach((c) => s.appendChild(new Option(c, c))); s.value = cur[i] || ''; s.onchange = () => GY.set({ [keys[i]]: s.value || (i === 2 ? null : s.value) }); lab.appendChild(s); return lab; }));
 });
 dash.draw('dna', (el) => {
   if (!GY.status(el, ['courseDNA'])) return; const D = dash.data('courseDNA').data; if (D.length < 2) return GY.empty(el, 'Needs two courses with at least 18 holes in view.');
-  const p = dash.params(); const pick = [p.dnaA || D[0].course, p.dnaB || D[1].course, p.dnaC].filter((c, i, a) => c && a.indexOf(c) === i).map((c) => D.find((d) => d.course === c)).filter(Boolean);
+  const p = dash.params(); const a0 = p.dnaA || (D.some((d) => d.course === p.course) ? p.course : D[0].course); const pick = [a0, p.dnaB || (D.find((d) => d.course !== a0) || {}).course, p.dnaC].filter((c, i, a) => c && a.indexOf(c) === i).map((c) => D.find((d) => d.course === c)).filter(Boolean);
   const norm = DNA_AX.map(([, f]) => { const v = D.map(f).filter((x) => x != null); return d3.scaleLinear().domain(d3.extent(v)).range([0.12, 1]).clamp(true); });
   const W = 440, H = 380, cx = W / 2, cy = H / 2 + 4, R = 138;
   const ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / DNA_AX.length;
