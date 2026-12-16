@@ -3,7 +3,7 @@ Bandon Dunes Golf Resort (Bandon Dunes),found,14615,Bandon Dunes Golf Resort,18,
 Cog Hill Golf & CC - #1,found,485,# 1,18,pars match card
 Inverness Club,found,15010,Inverness Club,18,pars match card
 Old Barnwell GC,found,43623,Old Barnwell Golf Course,0,"Only Old Barnwell course; no card. Event likely Old Barnwell Match Play (college, March); tees unconfirmed"
-Pinehurst Resort,found,14999,#2,0,No. 2 (which_course; match play course). No card. Stroke play also used No. 8 (2024) and No. 7 (2025): see the extra Pinehurst entries
+Pinehurst Resort,found,14999,#2,0,"No. 2: stroke play both years (2024 R1, 2025 R2) and all match play (amateurgolf.com 2024 and 2025 reports). No card"
 Plantation G&CC (Bobcat & Panther),found,2602,Bobcat,18,pars match card
 Sea Island Golf Club,found,414,Seaside,10,"which_course Seaside (2025 SIWA played only on Seaside). Card pars 543444354543444354 match only 10 holes; the card has two identical nines and par 72 while Seaside is par 70, so the card looks wrong"
 Seminole Legacy Golf Club,found,2566,Seminole Legacy Golf Club,18,pars match card
@@ -73,8 +73,8 @@ Whirlwind Golf Club at Wild Horse Pass,found,16315,Cattail Course,18,pars match 
 Whispering Pines Golf Club,found,22819,Whispering Pines Golf Club,18,pars match card
 Whitmoor - South,found,8684,South,0,Named course; no card
 Zigfield Troy GC,found,5614,Zigfield Troy Par3,9,9-hole card; first nine of the layout matches 9/9
-Pinehurst Resort (No. 8),found,14997,#8,0,Stroke play 2024 (per research); no card
-Pinehurst Resort (No. 7),found,14996,#7,0,Stroke play 2025 (per research; one preview also mentions No. 4); no card
+Pinehurst Resort (No. 8),found,14997,#8,0,"2024 stroke play round 2 on No. 8 (amateurgolf.com, Macy Pate medalist report). No card"
+Pinehurst Resort (No. 7),found,14996,#7,0,2025 stroke play on No. 7 and No. 2 (amateurgolf.com 2025 results). The No. 4 mention is a generic or 2027 description. No card
 Medinah Country Club (No. 2),found,489,Medinah 2,0,Illini Invitational course; no card
 Seminole Golf Club,found,15477,Seminole,0,"Seminole GC, Juno Beach; no card"
 Onwentsia Club,found,5293,Onwentsia,0,Only course; no card
