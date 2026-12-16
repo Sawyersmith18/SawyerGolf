@@ -235,6 +235,7 @@ section[id] { scroll-margin-top: 110px; }
 .gy-dnawrap { display: grid; grid-template-columns: minmax(280px, 440px) 1fr; gap: 24px; align-items: center; }
 @media (max-width: 760px) { .gy-dnawrap { grid-template-columns: 1fr; } }
 .gy-dnat td:first-child { color: var(--gy-mut); }
+.gy-calwrap { overflow-x: auto; padding-bottom: 4px; }
 </style>
 
 <div class="gy">
@@ -350,14 +351,14 @@ section[id] { scroll-margin-top: 110px; }
     </div>
     <div class="gy-card" id="calendar" data-embeddable style="margin-top:var(--cds-gap-md)">
       <h3 class="gy-h3">Every Day You Played</h3>
-      <p class="gy-note">One square per day, colored by your best round that day: red under par, blue over. Tap a day to open its scorecard below.</p>
+      <p class="gy-note">One square per day you played, showing your score that day (your best round if you played twice): red under par, blue over. Tap a day to open its scorecard.</p>
       <div class="gy-chart gy-short" data-draw="calendar" data-source="cal"></div>
     </div>
   </section>
 
   <section id="strokes">
     <h2 class="gy-h2">Where the Strokes Go</h2>
-    <p class="gy-note">Every stroke over par on your scorecards, put on the first shot you marked bad. Birdies give strokes back. Shown per 18 holes, so the bars add up to your average.</p>
+    <p class="gy-note">Every stroke over par on your scorecards, put on the first shot you marked bad, then the first one marked OK. "Good drive and approach" is strokes lost even when both shots were good, which means chips and putts. Birdies give strokes back. Shown per 18 holes, so the bars add up to your average. Hover a bar to see how many of those holes had a missed par putt.</p>
     <div class="gy-grid">
       <div class="gy-card" id="leak-card" data-embeddable>
         <h3 class="gy-h3">Strokes Over Par Per 18, by Cause</h3>
@@ -741,7 +742,7 @@ dash.calc('mix', {
 });
 dash.calc('leak', {
   title: 'Where the strokes go',
-  description: 'Strokes over par per 18 on holes in view, each over-par hole put on its first bad mark (drive, then approach), else a noted missed par putt, else the short game; birdies and eagles count back.',
+  description: 'Strokes over par per 18 on holes in view. Each over-par hole goes to its first bad mark (drive, then approach), else its first OK mark, else good drive and approach (lost around the green); birdies and eagles count back.',
   inputs: ['fh'],
   fn: (fh) => {
     const n = fh.length; if (!n) return [];
@@ -751,12 +752,13 @@ dash.calc('leak', {
       if (!h.drive && !h.approach) return 'Not marked';
       if (h.drive === 'bad') return 'Bad drive';
       if (h.approach === 'bad') return 'Bad approach';
-      if (h.missedPar === 'yes') return 'Missed par putt';
-      return 'Short game and putting';
+      if (h.drive === 'ok') return 'OK drive';
+      if (h.approach === 'ok') return 'OK approach';
+      return 'Good drive and approach';
     };
-    const order = ['Bad drive', 'Bad approach', 'Short game and putting', 'Missed par putt', 'Not marked', 'Birdies and eagles'];
-    const g = d3.rollup(fh, (H) => ({ strokes: d3.sum(H, (h) => h.toPar), holes: H.length }), cause);
-    const rows = order.map((c) => ({ cause: c, strokes: g.get(c)?.strokes ?? 0, holes: g.get(c)?.holes ?? 0, per18: +(((g.get(c)?.strokes ?? 0) / n) * 18).toFixed(2) }));
+    const order = ['Bad drive', 'Bad approach', 'OK drive', 'OK approach', 'Good drive and approach', 'Not marked', 'Birdies and eagles'];
+    const g = d3.rollup(fh, (H) => ({ strokes: d3.sum(H, (h) => h.toPar), holes: H.length, mp: H.filter((h) => h.missedPar === 'yes').length }), cause);
+    const rows = order.map((c) => ({ cause: c, strokes: g.get(c)?.strokes ?? 0, holes: g.get(c)?.holes ?? 0, missedPar: g.get(c)?.mp ?? 0, per18: +(((g.get(c)?.strokes ?? 0) / n) * 18).toFixed(2) })).filter((r) => r.holes);
     rows.push({ cause: 'Your average', strokes: d3.sum(fh, (h) => h.toPar), holes: n, per18: +(d3.sum(fh, (h) => h.toPar) / n * 18).toFixed(2) });
     return rows;
   },
@@ -952,7 +954,7 @@ dash.draw('lede', (el) => {
   const top = d3.greatest(L, (r) => r.per18);
   const b = (t) => { const x = document.createElement('b'); x.textContent = t; return x; };
   const parts = [`${k.rounds} rounds at `, b(GY.sign(k.totalToPar)), '. On your scorecards you average ', b(GY.sign(k.per18, 1)), ' per 18'];
-  if (top && top.per18 > 0) parts.push(', and the biggest leak is ', b(top.cause.toLowerCase()), `, about ${top.per18.toFixed(1)} strokes a round`);
+  if (top && top.per18 > 0) parts.push(', and the biggest leak is ', b(top.cause === 'Good drive and approach' ? 'chips and putts after good shots' : top.cause.toLowerCase()), `, about ${top.per18.toFixed(1)} strokes a round`);
   parts.push('.');
   el.replaceChildren(...parts.map((x) => (typeof x === 'string' ? document.createTextNode(x) : x)));
 });
@@ -1001,19 +1003,25 @@ dash.draw('calendar', (el) => {
   if (!GY.status(el, ['cal'])) return; const D = dash.data('cal').data; if (!D.length) return GY.empty(el, 'No rounds match these filters.');
   const byDay = d3.rollup(D, (v) => v.slice().sort((a, b) => (a.per18 ?? 99) - (b.per18 ?? 99)), (d) => d.date);
   const days = [...byDay.keys()].sort(); const t0 = d3.utcMonday.floor(new Date(days[0] + 'T00:00:00Z')), t1 = new Date(days[days.length - 1] + 'T00:00:00Z');
-  const weeks = d3.utcMonday.count(t0, t1) + 1, W = el.clientWidth || 600, gap = 2, cell = Math.max(10, Math.min(24, Math.floor((W - 30) / weeks) - gap)), top = 16;
-  const VW = Math.max(W, 30 + weeks * (cell + gap));
-  const svg = d3.create('svg').attr('viewBox', `0 0 ${VW} ${top + 7 * (cell + gap)}`).attr('role', 'img').attr('aria-label', 'Calendar of days played, colored by score');
-  ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((l, i) => svg.append('text').attr('x', 0).attr('y', top + i * (cell + gap) + cell - 2).style('font-size', Math.min(10, cell - 1) + 'px').text(l));
-  const pos = (s) => { const d = new Date(s + 'T00:00:00Z'); return { x: 30 + d3.utcMonday.count(t0, d) * (cell + gap), y: top + ((d.getUTCDay() + 6) % 7) * (cell + gap) }; };
-  d3.utcMonth.range(d3.utcMonth.ceil(t0), t1).forEach((mm) => svg.append('text').attr('x', 30 + d3.utcMonday.count(t0, mm) * (cell + gap)).attr('y', 10).text(d3.utcFormat('%b')(mm)));
+  const weeks = d3.utcMonday.count(t0, t1) + 1, W = el.clientWidth || 600, gap = 3, lw = 36, top = 20;
+  const cell = Math.max(14, Math.min(28, Math.floor((W - lw) / weeks) - gap)); const VW = lw + weeks * (cell + gap), VH = top + 7 * (cell + gap);
+  // Real pixel size (no shrinking); scrolls sideways on small screens
+  const svg = d3.create('svg').attr('width', VW).attr('height', VH).attr('viewBox', `0 0 ${VW} ${VH}`).style('max-width', 'none').attr('role', 'img').attr('aria-label', 'Calendar of days played, colored by score');
+  ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((l, i) => svg.append('text').attr('x', lw - 6).attr('text-anchor', 'end').attr('y', top + i * (cell + gap) + cell / 2 + 4).style('font-size', '11px').style('fill', 'var(--gy-mut)').text(l));
+  const pos = (s) => { const d = new Date(s + 'T00:00:00Z'); return { x: lw + d3.utcMonday.count(t0, d) * (cell + gap), y: top + ((d.getUTCDay() + 6) % 7) * (cell + gap) }; };
+  [d3.utcMonth.floor(t0), ...d3.utcMonth.range(d3.utcMonth.ceil(t0), t1)].forEach((mm, i) => { const x = lw + Math.max(0, d3.utcMonday.count(t0, mm)) * (cell + gap); if (i === 0 && d3.utcMonday.count(t0, d3.utcMonth.ceil(t0)) < 2 && +mm !== +t0) return;
+    svg.append('text').attr('x', x).attr('y', 13).style('font-size', '11px').style('font-weight', '600').style('fill', 'var(--gy-fg)').text(d3.utcFormat('%b')(mm)); });
   const sel = dash.params().round; const tip = GY.tip(el);
-  svg.append('g').selectAll('rect').data(days).join('rect').attr('x', (d) => pos(d).x).attr('y', (d) => pos(d).y).attr('width', cell).attr('height', cell).attr('rx', 2).style('cursor', 'pointer')
-    .attr('fill', (d) => GY.toParColor(byDay.get(d)[0].per18 == null ? null : byDay.get(d)[0].per18 / 18))
-    .style('stroke', (d) => (byDay.get(d).some((r) => r.id === sel) ? 'var(--color-fg)' : 'none')).attr('stroke-width', 2)
-    .on('pointermove', (ev, d) => tip.show(ev, [GY.date(d), ...byDay.get(d).map((r) => `${r.course}: ${GY.sign(r.toPar)} over ${r.holes || '?'} holes${r.hasCard === 'yes' ? '' : ' (no card)'}`)]))
+  const g = svg.append('g').selectAll('g').data(days).join('g').attr('transform', (d) => `translate(${pos(d).x},${pos(d).y})`).style('cursor', 'pointer')
+    .on('pointermove', (ev, d) => tip.show(ev, [GY.date(d), ...byDay.get(d).map((r) => `${r.course}: ${GY.sign(r.toPar)} over ${r.holes || '?'} holes${r.hasCard === 'yes' ? '' : ' (no card)'}`), 'Click to open the scorecard']))
     .on('pointerleave', () => tip.hide()).on('click', (ev, d) => { tip.hide(); GY.openRound(byDay.get(d)[0].id); });
-  el.replaceChildren(svg.node(), tip.node);
+  const ph = (d) => { const r = byDay.get(d)[0]; return r.per18 != null ? r.per18 / 18 : r.holes ? r.toPar / r.holes : null; }; const colr = (d) => GY.toParColor(ph(d));
+  g.append('rect').attr('width', cell).attr('height', cell).attr('rx', 3).attr('fill', colr)
+    .style('stroke', (d) => (byDay.get(d).some((r) => r.id === sel) ? 'var(--color-fg)' : 'none')).attr('stroke-width', 2);
+  if (cell >= 20) g.append('text').attr('x', cell / 2).attr('y', cell / 2 + 3.5).attr('text-anchor', 'middle').style('font-size', '9.5px').style('font-weight', '600').style('pointer-events', 'none')
+    .style('fill', (d) => { const v = ph(d); return v != null && Math.abs(v) > 0.3 ? '#fff' : '#1b1f1a'; }).text((d) => { const r = byDay.get(d)[0]; return r.toPar === 0 ? 'E' : GY.sign(r.toPar); });
+  const box = document.createElement('div'); box.className = 'gy-calwrap'; box.append(svg.node());
+  el.replaceChildren(box, tip.node);
 });
 </script>
 
@@ -1021,7 +1029,7 @@ dash.draw('calendar', (el) => {
 // Where the strokes go, and results by kind of hole
 dash.draw('leak', (el) => {
   if (!GY.status(el, ['leak'])) return; const D = dash.data('leak').data; if (!D.length) return GY.empty(el);
-  const W = el.clientWidth || 600, rowH = 30, m = { t: 4, r: 46, b: 20, l: 148 }, H = m.t + m.b + D.length * rowH;
+  const W = el.clientWidth || 600, rowH = 30, m = { t: 4, r: 46, b: 20, l: 172 }, H = m.t + m.b + D.length * rowH;
   let acc = 0; const steps = D.map((d) => { if (d.cause === 'Your average') return { ...d, a: 0, b: d.per18, total: true }; const a = acc; acc += d.per18; return { ...d, a, b: acc }; });
   const x = d3.scaleLinear().domain(d3.extent(steps.flatMap((s) => [s.a, s.b, 0]))).nice().range([m.l, W - m.r]);
   const y = d3.scaleBand().domain(steps.map((s) => s.cause)).range([m.t, H - m.b]).padding(0.25);
@@ -1032,7 +1040,7 @@ dash.draw('leak', (el) => {
   const tip = GY.tip(el);
   svg.append('g').selectAll('rect').data(steps).join('rect').attr('x', (s) => x(Math.min(s.a, s.b))).attr('width', (s) => Math.max(1, Math.abs(x(s.b) - x(s.a)))).attr('y', (s) => y(s.cause)).attr('height', y.bandwidth())
     .style('fill', (s) => (s.total ? 'var(--color-fg)' : s.per18 < 0 ? UNDER : s.cause === 'Not marked' ? '#b9bdb4' : OVER))
-    .on('pointermove', (ev, s) => tip.show(ev, [s.cause, `${GY.sign(s.per18, 2)} per 18`, `${GY.sign(s.strokes)} strokes on ${s.holes} holes`])).on('pointerleave', () => tip.hide());
+    .on('pointermove', (ev, s) => tip.show(ev, [s.cause, `${GY.sign(s.per18, 2)} per 18`, `${GY.sign(s.strokes)} strokes on ${s.holes} holes`, ...(s.missedPar ? [`${s.missedPar} of those had a missed par putt`] : []), ...(s.cause === 'Good drive and approach' ? ['Both shots good, still over par: chips and putts'] : [])])).on('pointerleave', () => tip.hide());
   svg.append('g').selectAll('text').data(steps).join('text').attr('class', 'gy-val').attr('x', (s) => x(Math.max(s.a, s.b)) + 5).attr('y', (s) => y(s.cause) + y.bandwidth() / 2 + 4).text((s) => GY.sign(s.per18, 1));
   el.replaceChildren(svg.node(), tip.node);
 });
