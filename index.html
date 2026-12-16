@@ -159,6 +159,7 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); fon
 .gy-zside .gy-note, .gy-zside .gy-zres { grid-column: 1 / -1; }
 .gy-zstat span { display: block; font-size: var(--cds-font-size-caption); color: var(--gy-mut); text-transform: uppercase; letter-spacing: .06em; }
 .gy-zstat b { font-family: var(--gy-font); font-weight: 600; letter-spacing: -0.02em; font-size: 26px; }
+.gy-zin { width: 100%; margin-top: 6px; font-size: 13px; } .gy-zin th, .gy-zin td { padding: 4px 8px; text-align: right; } .gy-zin th:first-child, .gy-zin td:first-child { text-align: left; }
 .gy-zstat small { display: block; color: var(--gy-mut); font-size: var(--cds-font-size-caption); }
 .gy-map.gy-sel { border-color: var(--gy-accent); box-shadow: 0 0 0 1px var(--gy-accent); }
 .gy-sc { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-caption); }
@@ -1527,7 +1528,7 @@ dash.draw('zoom', (el) => {
   el.style.display = '';
   const geo = holeGeo(c); const len = d3.median(H, (h) => h.length) || 400;
   const q = (geo && geo.get(hole)) || { path: [[0, 0], [0, len]], T: [0, 0], G: [0, len], feats: [], fake: true };
-  const par = H[0] ? H[0].par : null; const colorBy = p.mapColor || 'score';
+  const par = H[0] ? H[0].par : null; const colorBy = p.mapColor || 'score'; const view = p.mapView || 'from';
   const head = document.createElement('div'); head.className = 'gy-zhead';
   const t = document.createElement('h3'); t.className = 'gy-h3'; t.textContent = `${c} · Hole ${hole}${par ? ' · Par ' + par : ''} · ${Math.round(len)} yds`;
   const ctl = document.createElement('div'); ctl.className = 'gy-row';
@@ -1535,9 +1536,13 @@ dash.draw('zoom', (el) => {
   const sel = document.createElement('select'); sel.className = 'dash-select';
   [['score', 'Score on the hole'], ['drive', 'Tee shot mark'], ['approach', 'Approach mark']].forEach(([v, l]) => sel.appendChild(new Option(l, v)));
   sel.value = colorBy; sel.onchange = () => GY.set({ mapColor: sel.value === 'score' ? null : sel.value }); lab.appendChild(sel);
+  const vlab = document.createElement('label'); vlab.textContent = 'Show';
+  const vsel = document.createElement('select'); vsel.className = 'dash-select';
+  [['from', par === 3 ? 'Where tee shots finished' : 'Where approaches started'], ['trail', 'Full shot trails']].forEach(([v, l]) => vsel.appendChild(new Option(l, v)));
+  vsel.value = view; vsel.onchange = () => GY.set({ mapView: vsel.value === 'from' ? null : vsel.value }); vlab.appendChild(vsel);
   const nav = (d) => { const holes = geo ? [...geo.keys()].sort((a, b) => a - b) : d3.range(1, 19); const i = holes.indexOf(hole); const n = holes[(i + d + holes.length) % holes.length]; GY.set({ mapHole: String(n) }); };
   const mk = (txt, fn, cls) => { const b = document.createElement('button'); b.className = cls || 'gy-btn gy-btn2'; b.textContent = txt; b.onclick = fn; return b; };
-  ctl.append(lab, mk('‹ Prev', () => nav(-1)), mk('Next ›', () => nav(1)), mk('Close', () => GY.set({ mapHole: null })));
+  ctl.append(vlab, lab, mk('‹ Prev', () => nav(-1)), mk('Next ›', () => nav(1)), mk('Close', () => GY.set({ mapHole: null })));
   head.append(t, ctl);
   if (!H.length) { const e = document.createElement('p'); e.className = 'gy-note'; e.textContent = 'No plays of this hole match the filters.'; el.replaceChildren(head, e); return; }
   // Geometry: rotate so tee is at the bottom, green at the top
@@ -1579,13 +1584,19 @@ dash.draw('zoom', (el) => {
   const tip = GY.tip(el);
   const tipOf = (pl) => [`${GY.date(pl.h.date)}: ${RES_LABEL[pl.h.result]} (${pl.h.score})`, pl.h.par !== 3 ? `Tee shot ${GY.lc(GY.mark(pl.h.drive))}${pl.h.yards != null ? `, left ${pl.h.yards} yds` : ''}` : `Tee shot from ${pl.h.yards ?? '?'} yds`, `Approach ${GY.mark(pl.h.approach).toLowerCase()}`];
   const trails = svg.append('g').attr('fill', 'none');
-  plays.forEach((pl) => { const pts = [[0, 0], pl.from, pl.fin].filter((v, k) => k !== 1 || pl.land).map(P);
+  const fromView = view === 'from';
+  if (fromView) plays.forEach((pl) => { const a = P(pl.land || pl.fin); trails.append('line').attr('x1', a[0]).attr('y1', a[1]).attr('x2', Gp[0]).attr('y2', Gp[1]).style('stroke', 'var(--color-fg)').attr('stroke-opacity', p.mapRound ? 0.6 : 0.1).attr('stroke-width', 1); });
+  else plays.forEach((pl) => { const pts = [[0, 0], pl.from, pl.fin].filter((v, k) => k !== 1 || pl.land).map(P);
     trails.append('path').attr('d', 'M' + pts.map((v) => v.join(',')).join('L')).style('stroke', 'var(--color-fg)').attr('stroke-opacity', p.mapRound ? 0.7 : 0.14).attr('stroke-width', p.mapRound ? 1.6 : 1); });
   const dots = svg.append('g');
-  const addDot = (pl, v, r, fill, ring) => dots.append('circle').attr('cx', P(v)[0]).attr('cy', P(v)[1]).attr('r', r).attr('fill', fill).style('stroke', ring || '#fff').attr('stroke-width', 1.2).style('cursor', 'pointer')
-    .on('pointermove', (ev) => tip.show(ev, [...tipOf(pl), 'Click to open the scorecard'])).on('pointerleave', () => tip.hide()).on('click', () => { tip.hide(); GY.openRound(pl.h.roundId); });
-  plays.forEach((pl) => { if (pl.land) addDot(pl, pl.land, p.mapRound ? 6 : 4.6, colorBy === 'approach' ? MARK_COLOR[GY.mark(pl.h.drive)] : colOf(pl, 'land')); });
-  plays.forEach((pl) => addDot(pl, pl.fin, p.mapRound ? 6 : 4, colorBy === 'drive' ? RES_COLOR[pl.h.result] : colOf(pl, 'fin')));
+  const addDot = (pl, v, r, fill, kind) => { const hollow = kind === 'land' && !fromView;
+    const c0 = dots.append('circle').attr('cx', P(v)[0]).attr('cy', P(v)[1]).attr('r', hollow ? r + 0.6 : r).style('cursor', 'pointer').style('pointer-events', 'all');
+    if (hollow) c0.attr('fill', 'none').style('stroke', fill).attr('stroke-width', 2.4); else c0.attr('fill', fill).style('stroke', '#fff').attr('stroke-width', 1.2);
+    const what = kind === 'land' ? (fromView ? `Approach from ${pl.h.yards} yds` : `Tee shot finished, ${pl.h.yards} yds left`) : pl.h.par === 3 ? `Tee shot finished (${pl.h.yards ?? '?'} yd hole)` : 'Approach finished';
+    c0.on('pointermove', (ev) => tip.show(ev, [what, ...tipOf(pl), 'Click to open the scorecard'])).on('pointerleave', () => tip.hide()).on('click', () => { tip.hide(); GY.openRound(pl.h.roundId); }); };
+  if (fromView) plays.forEach((pl) => { if (pl.land) addDot(pl, pl.land, p.mapRound ? 6.5 : 5, colorBy === 'drive' ? MARK_COLOR[GY.mark(pl.h.drive)] || '#b9bdb4' : colOf(pl, 'fin'), 'land'); else addDot(pl, pl.fin, p.mapRound ? 6.5 : 5, colOf(pl, 'fin'), 'fin'); });
+  else { plays.forEach((pl) => { if (pl.land) addDot(pl, pl.land, p.mapRound ? 6 : 4.6, colorBy === 'approach' ? MARK_COLOR[GY.mark(pl.h.drive)] : colOf(pl, 'land'), 'land'); });
+    plays.forEach((pl) => addDot(pl, pl.fin, p.mapRound ? 6 : 4, colorBy === 'drive' ? RES_COLOR[pl.h.result] : colOf(pl, 'fin'), 'fin')); }
   // Side panel
   const side_ = document.createElement('div'); side_.className = 'gy-zside';
   const n = H.length, avg = d3.mean(H, (h) => h.toPar), fw = H.filter((h) => h.par !== 3 && h.drive), gir = H.filter((h) => h.approach);
@@ -1596,6 +1607,14 @@ dash.draw('zoom', (el) => {
   const res = document.createElement('ul'); res.className = 'gy-legend gy-zres';
   Object.keys(RES_COLOR).forEach((k) => { const c2 = H.filter((h) => h.result === k).length; if (!c2) return; const li = document.createElement('li'); const sw = document.createElement('i'); sw.className = 'gy-sw'; sw.style.background = RES_COLOR[k]; li.append(sw, `${RES_LABEL[k]} ${c2}`); res.append(li); });
   side_.append(res);
+  const IN = H.filter((h) => h.par !== 3 && h.yards != null);
+  if (IN.length > 1) { const bands = [[0, 75, 'Under 75'], [75, 125, '75–125'], [125, 175, '125–175'], [175, 225, '175–225'], [225, 999, '225+']];
+    const wrap = document.createElement('div'); wrap.className = 'gy-zres'; const lb = document.createElement('span'); lb.className = 'gy-label'; lb.textContent = 'Coming In From'; wrap.append(lb);
+    const tb = document.createElement('table'); tb.className = 'gy-table gy-zin'; const hr = tb.createTHead().insertRow(); ['Yards In', 'Plays', 'Avg to Par'].forEach((x) => { const th = document.createElement('th'); th.textContent = x; hr.append(th); });
+    const tbd = tb.createTBody();
+    bands.forEach(([lo, hi, nm]) => { const Hs = IN.filter((h) => h.yards >= lo && h.yards < hi); if (!Hs.length) return; const r = tbd.insertRow(); const a2 = d3.mean(Hs, (h) => h.toPar);
+      [nm, Hs.length, GY.sign(a2, 2)].forEach((x, k) => { const td = r.insertCell(); td.textContent = x; if (k === 2 && a2 < 0) td.className = 'gy-under'; }); });
+    wrap.append(tb); side_.append(wrap); }
   // Hole by month strip
   const MON = d3.groups(H.filter((h) => h.date), (h) => h.date.slice(0, 7)).sort((x, y) => d3.ascending(x[0], y[0]));
   if (MON.length > 1) { const mh = document.createElement('div'); mh.className = 'gy-zres'; const lab = document.createElement('span'); lab.className = 'gy-label'; lab.textContent = 'By Month'; const st = document.createElement('div'); st.className = 'gy-mstrip';
@@ -1603,8 +1622,11 @@ dash.draw('zoom', (el) => {
       const mb = document.createElement('b'); mb.textContent = new Date(m + '-15').toLocaleString('en-US', { month: 'short' }); c3.append(mb, `${GY.sign(a2, 1)} · ${Hs.length}x`); c3.title = `${Hs.length} plays, average ${GY.sign(a2, 2)}`; st.append(c3); });
     mh.append(lab, st); side_.append(mh); }
   const key = document.createElement('p'); key.className = 'gy-note';
-  key.textContent = (colorBy === 'score' ? 'Both dots show your score on the hole. ' : colorBy === 'drive' ? 'Landing dots show the tee shot mark (green good, amber OK, red bad); green-side dots show your score. ' : 'Landing dots show the tee shot mark, green-side dots the approach mark. ') +
-    'Each line is one play: tee, where the tee shot finished (distance from your card), then where the approach finished. Left and right placement follows your mark and is illustrative. ' + (q.fake ? 'No real layout found for this course, so the hole is drawn straight.' : '');
+  const colWord = colorBy === 'score' ? 'your score on the hole' : colorBy === 'drive' ? 'your tee shot mark (green good, amber OK, red bad)' : 'your approach mark (green good, amber OK, red bad)';
+  key.textContent = (fromView
+    ? (par === 3 ? `Each dot is where a tee shot finished, colored by ${colWord}. ` : `Each dot is where an approach started: your yards in from the card, measured back from the green. Color shows ${colWord}. `)
+    : `Each line is one play. Hollow ring: where the tee shot finished (yards in from your card). Solid dot: where the approach finished. Rings are colored by ${colorBy === 'score' ? 'your score' : 'your tee shot mark'}, dots by ${colorBy === 'approach' ? 'your approach mark' : 'your score'}. `) +
+    'Distance is real; left and right placement follows your mark and is illustrative. ' + (q.fake ? 'No real layout found for this course, so the hole is drawn straight.' : '');
   side_.append(key);
   const body = document.createElement('div'); body.className = 'gy-zbody'; body.append(svg.node(), side_);
   el.replaceChildren(head, body, tip.node);
