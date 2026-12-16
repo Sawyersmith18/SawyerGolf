@@ -20,7 +20,10 @@ Steps for each requested course:
     green to the nearest next tee, and the report says which routing was used (it may be the wrong course).
     Courses with no boundary of their own (see SPECIAL) use the resort's area minus its other named courses.
  3. Write points in yards from the boundary's centre (x east, y north), the same format as SawyerGolf's holeMaps.
-Usage: python3 pro_hole_maps.py <requests.csv> <out.csv> <report.csv>"""
+Usage: python3 pro_hole_maps.py <requests.csv> <out.csv> <report.csv> [--all]
+  Incremental by default: courses already ok / partial in the report are kept; only new rows and earlier misses
+  are fetched. An optional `osm` column in the requests CSV (e.g. way/123456) forces a course's boundary.
+  See HOLE_MAPS.md in SawyerGolf for the full how-to."""
 import csv, json, math, os, re, subprocess, sys, time
 CACHE = os.environ.get('OSM_CACHE', '/home/user/osm/pro/')
 os.makedirs(CACHE, exist_ok=True)
@@ -213,7 +216,15 @@ def find_course(name, lat, lon):
     else: best = best + ('name',)
     return best
 
-def build(name, lat, lon, location=''):
+def forced_hit(name, ref, lat, lon):
+    t, i = ref.split('/'); i = int(i)
+    full = fetch(f'{t}/{i}/full.json', f'{t[0]}_{i}'); g = Geo(full['elements']); e = (g.W if t == 'way' else g.R)[i]
+    rings = [r for r in g.rings(e) if len(r) > 3]; pts = [p for r in rings for p in r]
+    c = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+    return (1, 1, dist_m(c, (lat, lon)) / 1000, e, rings, c, e.get('tags', {}).get('name', ''), 'set by hand (osm column)')
+
+def build(name, lat, lon, location='', osm=''):
+    if osm: return build_from(name, forced_hit(name, osm, lat, lon))
     if name in SPECIAL: return build_from(name, special_hit(name, lat, lon))
     hits = []
     h1 = find_course(name, lat, lon)
@@ -339,15 +350,30 @@ def build_from(name, hit):
     return rows, info
 
 if __name__ == '__main__':
-    req, out, rep = sys.argv[1:4]
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]; flags = {a for a in sys.argv[1:] if a.startswith('--')}
+    req, out, rep = args[:3]
     R = list(csv.DictReader(open(req, encoding='utf-8')))
-    rows, report, done = [], [], {}
+    rows, report = [], []
+    # Incremental by default: keep courses already mapped (ok / partial / skipped) in the existing out + report files,
+    # and only fetch rows that are new or had no hole data last time. --all rebuilds everything.
+    keep = {}
+    if '--all' not in flags and os.path.exists(out) and os.path.exists(rep):
+        old_rep = {x['course']: x for x in csv.DictReader(open(rep, encoding='utf-8'))}
+        old_rows = {}
+        for x in csv.DictReader(open(out, encoding='utf-8')): old_rows.setdefault(x['course'], []).append([x[k] for k in ('course', 'hole', 'kind', 'near', 'pts', 'source')])
+        osm_set = {r['course']: r.get('osm', '') for r in R}
+        for c, x in old_rep.items():
+            if x['status'] in ('ok', 'partial', 'skipped') and not (osm_set.get(c) and osm_set[c] != x.get('osm')):
+                keep[c] = (x, old_rows.get(c, []))
+                if 'routing' in (x.get('notes') or ''): ROUTE_USE[x['osm']] = ROUTE_USE.get(x['osm'], 0) + 1
     for r in R:
         name = r['course']
+        if name in keep:
+            report.append(keep[name][0]); rows += keep[name][1]; continue
         if ' / ' in name:
             report.append(dict(course=name, status='skipped', reason='names two courses; each is mapped under its own row where listed')); continue
         key = (round(float(r['approx_lat']), 3), round(float(r['approx_lon']), 3), re.sub(r'\W', '', name.lower()))
-        try: res, info = build(name, float(r['approx_lat']), float(r['approx_lon']), r.get('location', ''))
+        try: res, info = build(name, float(r['approx_lat']), float(r['approx_lon']), r.get('location', ''), (r.get('osm') or '').strip())
         except Exception as ex: res, info = None, f'error: {ex}'
         if res is None:
             report.append(dict(course=name, status='none', reason=info)); print('NONE ', name, '-', info, flush=True); continue
