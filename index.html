@@ -222,6 +222,9 @@ section[id] { scroll-margin-top: 110px; }
 .gy-mstrip { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 8px; }
 .gy-mstrip div { min-width: 46px; padding: 4px 6px; border-radius: 4px; text-align: center; font-size: var(--cds-font-size-caption); line-height: 1.25; }
 .gy-mstrip b { display: block; }
+.gy-prounds { margin: 14px 0 4px; padding: 14px; border: 1px solid var(--gy-line); border-radius: var(--cds-radius); background: var(--gy-soft); }
+.gy-prounds .gy-row { justify-content: space-between; align-items: center; }
+.gy-h2h.gy-sel { border-color: var(--gy-accent); box-shadow: inset 0 0 0 1px var(--gy-accent); }
 </style>
 
 <div class="gy">
@@ -245,6 +248,7 @@ section[id] { scroll-margin-top: 110px; }
       <div class="gy-fgroup">When and Where</div>
       <label>Month<select class="dash-select" data-draw="fMonth" data-source="rounds"></select></label>
       <label>Course<select class="dash-select" data-draw="fCourse" data-source="rounds"></select></label>
+      <label>Tees<select class="dash-select" data-draw="fTees" data-source="rounds"></select></label>
       <label>Region<select class="dash-select" data-draw="fRegion" data-source="rounds"></select></label>
       <label>Home or Away<select class="dash-select" data-f="home"><option value="">All</option><option>Home (Wynstone)</option><option>Away</option></select></label>
       <label>Course Style<select class="dash-select" data-draw="fStyle" data-source="rounds"></select></label>
@@ -374,7 +378,7 @@ section[id] { scroll-margin-top: 110px; }
         <option value="par">Hole type (par)</option><option value="len">Hole length</option><option value="hcp">Handicap rank</option><option value="nine">Front or back nine</option>
         <option value="band">Approach distance</option><option value="drive">Drive mark</option><option value="appr">Approach mark</option>
         <option value="month">Month</option><option value="temp">Temperature</option><option value="wind">Wind</option><option value="rain">Rain</option>
-        <option value="grass">Green grass</option><option value="fairways">Fairway grass</option><option value="style">Course style</option><option value="region">Region</option><option value="home">Home or away</option><option value="fmt">9 or 18 hole round</option><option value="format">Format</option>
+        <option value="tees">Tee set</option><option value="grass">Green grass</option><option value="fairways">Fairway grass</option><option value="style">Course style</option><option value="region">Region</option><option value="home">Home or away</option><option value="fmt">9 or 18 hole round</option><option value="format">Format</option>
       </select></label>
     </div>
     <ul class="gy-legend"><li><i class="gy-sw gy-eagle"></i>Eagle</li><li><i class="gy-sw gy-birdie"></i>Birdie</li><li><i class="gy-sw gy-par"></i>Par</li><li><i class="gy-sw gy-bogey"></i>Bogey</li><li><i class="gy-sw gy-double"></i>Double or worse</li></ul>
@@ -481,8 +485,9 @@ section[id] { scroll-margin-top: 110px; }
 
   <section id="difficulty" class="gy-card" data-embeddable>
     <h2 class="gy-h2">Course Length vs Your Scoring</h2>
-    <p class="gy-note">Each dot is a course; bigger dots are more holes played. Tap a dot to filter the page to that course.</p>
-    <div class="gy-chart" data-draw="difficulty" data-source="courseDNA"></div>
+    <p class="gy-note">Each dot is a tee set at a course (or a whole course), placed by the 18-hole length of those tees; bigger dots are more holes played. Tap a dot to filter the page to it.</p>
+    <div class="gy-row"><label>Dots<select class="dash-select" data-p="diffBy"><option value="tees">Each tee set</option><option value="course">Each course</option></select></label></div>
+    <div class="gy-chart" data-draw="difficulty" data-source="teeSets"></div>
   </section>
 
   <section id="best18" class="gy-card" data-embeddable>
@@ -510,12 +515,13 @@ section[id] { scroll-margin-top: 110px; }
     <h2 class="gy-h2">Who You Played With</h2>
     <p class="gy-note">Your record counts rounds where you both wrote down scores, comparing strokes on the same holes. Filter to a course to see head to head there. Tap a partner to filter the page to your rounds together.</p>
     <div class="gy-h2hs" data-draw="h2h" data-source="partnerStats"></div>
+    <div class="gy-prounds" data-draw="partnerRounds" data-source="fr"></div>
     <h3 class="gy-h3" style="margin-top:16px">Everyone</h3>
     <div class="gy-tablewrap">
       <table class="gy-table" data-source="partnerStats" data-row-key="partner">
         <thead><tr>
           <th data-field="partner">Partner</th><th data-field="rounds" class="gy-num">Rounds</th><th data-field="record" class="gy-num">Your Record (W-L-T)</th>
-          <th data-field="yourPer18" class="gy-num">Your Per 18</th><th data-field="theirPer18" class="gy-num">Their Per 18</th><th data-field="diff" class="gy-num">Differential</th><th data-field="shared" class="gy-num">Shared Holes</th><th data-field="topCourse">Most Played</th>
+          <th data-field="wholePer18" class="gy-num">Your Per 18, Whole Rounds</th><th data-field="theirPer18" class="gy-num">Their Per 18, Shared Holes</th><th data-field="diff" class="gy-num">Differential</th><th data-field="shared" class="gy-num">Shared Holes</th><th data-field="topCourse">Most Played</th>
         </tr></thead>
         <tbody data-draw="partnerRows"></tbody>
       </table>
@@ -576,6 +582,7 @@ window.GY = {
   passRound(r, p) {
     if (p.month && r.month !== p.month) return false;
     if (p.course && r.course !== p.course) return false;
+    if (p.tees && (r.tees || 'Unknown') !== p.tees) return false;
     if (p.region && r.region !== p.region) return false;
     if (p.grass && r.grass !== p.grass) return false;
     if (p.fairways && r.fairways !== p.fairways) return false;
@@ -617,7 +624,7 @@ window.GY = {
     temp: { f: (h) => GY.tBand(h.tempF), order: ['Under 55°F', '55–69°F', '70–84°F', '85°F+'] },
     wind: { f: (h) => GY.wBand(h.windMph), order: ['Calm (under 8 mph)', 'Breezy (8–14 mph)', 'Windy (15+ mph)'] },
     rain: { f: (h) => GY.rBand(h.rainIn) },
-    grass: { f: (h) => h.grass }, fairways: { f: (h) => h.fairways }, style: { f: (h) => h.style }, region: { f: (h) => h.region }, home: { f: (h) => h.home },
+    tees: { f: (h) => h.tees || 'Unknown' }, grass: { f: (h) => h.grass }, fairways: { f: (h) => h.fairways }, style: { f: (h) => h.style }, region: { f: (h) => h.region }, home: { f: (h) => h.home },
     fmt: { f: (h) => GY.fmt(h.roundHoles) }, format: { f: (h) => h.format },
   },
   tip(el) {
@@ -822,8 +829,9 @@ dash.calc('courses', {
 });
 dash.calc('partnerStats', {
   title: 'Partners', description: 'Rounds with each partner among rounds in view; your stroke record against them where both scores were written, and both per-18 averages on those holes.',
-  inputs: ['partners', 'fr'],
-  fn: (partners, fr) => {
+  inputs: ['partners', 'fr', 'fh'],
+  fn: (partners, fr, fh) => {
+    const byR = d3.group(fh, (h) => h.roundId);
     const ids = new Set(fr.map((r) => r.id));
     return d3.groups(partners.filter((p) => ids.has(p.roundId)), (p) => p.partner).map(([name, P]) => {
       const S = P.filter((p) => num(p.holes)); let w = 0, l = 0, t = 0;
@@ -832,7 +840,7 @@ dash.calc('partnerStats', {
       const top = d3.greatest(d3.rollups(P, (v) => v.length, (p) => p.course), (d) => d[1]);
       return { partner: name, rounds: new Set(P.map((p) => p.roundId)).size, record: S.length ? `${w}-${l}-${t}` : '—', wins: w, losses: l,
         theirPer18: hs ? +((d3.sum(S, (p) => +p.partnerStrokes) - par) / hs * 18).toFixed(1) : null, yourPer18: hs ? +((d3.sum(S, (p) => +p.sawyerStrokes) - par) / hs * 18).toFixed(1) : null,
-        topCourse: top ? top[0] : '', shared: hs, yourToPar: hs ? d3.sum(S, (p) => +p.sawyerStrokes) - par : null, theirToPar: hs ? d3.sum(S, (p) => +p.partnerStrokes) - par : null,
+        topCourse: top ? top[0] : '', ...(() => { const W = [...new Set(P.map((p) => p.roundId))].flatMap((id) => byR.get(id) || []); return { wholeHoles: W.length, wholePer18: W.length ? +(d3.mean(W, (h) => h.toPar) * 18).toFixed(1) : null, wholeToPar: W.length ? d3.sum(W, (h) => h.toPar) : null }; })(), shared: hs, yourToPar: hs ? d3.sum(S, (p) => +p.sawyerStrokes) - par : null, theirToPar: hs ? d3.sum(S, (p) => +p.partnerStrokes) - par : null,
         diff: hs ? d3.sum(S, (p) => +p.sawyerStrokes - +p.partnerStrokes) : null, diffPer18: hs ? +((d3.sum(S, (p) => +p.sawyerStrokes - +p.partnerStrokes) / hs) * 18).toFixed(1) : null };
     }).sort((a, b) => b.rounds - a.rounds || d3.ascending(a.partner, b.partner));
   },
@@ -841,8 +849,8 @@ dash.calc('partnerStats', {
 
 <script>
 // Filter controls: listeners only, plus drawings for anything data decides.
-const FKEYS = ['month', 'course', 'region', 'home', 'style', 'grass', 'fairways', 'fmt', 'format', 'company', 'partner', 'temp', 'wind', 'rain', 'par', 'nine', 'hcp', 'drive', 'appr', 'band'];
-const FNAME = { month: '', course: '', region: '', home: '', style: '', grass: 'Greens: ', fairways: 'Fairways: ', fmt: '', format: '', company: '', partner: 'With ', temp: '', wind: '', rain: '', par: 'Par ', nine: '', hcp: 'Hcp ', drive: 'Drive ', appr: 'Approach ', band: 'In from ' };
+const FKEYS = ['month', 'course', 'tees', 'region', 'home', 'style', 'grass', 'fairways', 'fmt', 'format', 'company', 'partner', 'temp', 'wind', 'rain', 'par', 'nine', 'hcp', 'drive', 'appr', 'band'];
+const FNAME = { month: '', course: '', tees: 'Tees: ', region: '', home: '', style: '', grass: 'Greens: ', fairways: 'Fairways: ', fmt: '', format: '', company: '', partner: 'With ', temp: '', wind: '', rain: '', par: 'Par ', nine: '', hcp: 'Hcp ', drive: 'Drive ', appr: 'Approach ', band: 'In from ' };
 document.querySelectorAll('select[data-f]').forEach((s) => s.addEventListener('change', () => GY.set({ [s.dataset.f]: s.value || null })));
 document.querySelectorAll('select[data-p]').forEach((s) => s.addEventListener('change', () => GY.set({ [s.dataset.p]: s.value })));
 let lenFrame = 0;
@@ -874,6 +882,7 @@ function optionsDraw(name, key, src, label) {
 }
 optionsDraw('fMonth', 'month', 'rounds', 'All months');
 optionsDraw('fCourse', 'course', 'rounds', 'All courses');
+optionsDraw('fTees', 'tees', 'rounds', 'All tees');
 optionsDraw('fRegion', 'region', 'rounds', 'All regions');
 optionsDraw('fStyle', 'style', 'rounds', 'All styles');
 optionsDraw('fGrass', 'grass', 'rounds', 'All greens');
@@ -1023,6 +1032,7 @@ window.stack100 = function (el, D, segs, colors, rightText, labelW) {
 // Per-18 only when at least 9 shared holes; otherwise the raw score over the holes played together
 GY.p18 = (d, who) => { if (!d.shared) return '—'; return d.shared >= 9 ? GY.sign(d[who + 'Per18'], 1) : `${GY.sign(d[who + 'ToPar'])} (${d.shared} holes)`; };
 GY.openRound = (id) => { GY.set({ round: id }); setTimeout(() => document.getElementById('roundcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
+GY.whole = (d) => (!d.wholeHoles ? '—' : d.wholeHoles >= 9 ? GY.sign(d.wholePer18, 1) : `${GY.sign(d.wholeToPar)} (${d.wholeHoles} holes)`);
 GY.redIf = (v) => (v != null && v < 0 ? ' gy-under' : '');
 window.RSEGS = RES.map((r) => [r, RES_LABEL[r]]);
 dash.draw('mix', (el) => {
@@ -1519,6 +1529,13 @@ dash.calc('courseDNA', {
       par3: p3.length ? d3.mean(p3, (h) => h.toPar) : null, par5: p5.length ? d3.mean(p5, (h) => h.toPar) : null, length: L.length ? d3.mean(L, (h) => h.length) * 18 : null };
   }).sort((a, b) => b.holes - a.holes),
 });
+dash.calc('teeSets', {
+  title: 'Tee sets', description: 'Per course and tee set with at least 9 scorecard holes in view: holes, per-18 scoring and the 18-hole length of those tees.',
+  inputs: ['fh'],
+  fn: (fh) => d3.groups(fh, (h) => h.course + '|' + (h.tees || 'Unknown')).filter(([, H]) => H.length >= 9).map(([k, H]) => { const [course, tees] = k.split('|'); const L = H.filter((h) => h.length != null);
+    return { course, tees, label: tees === 'Unknown' ? course : `${course} · ${tees}`, holes: H.length, rounds: new Set(H.map((h) => h.roundId)).size, per18: d3.mean(H, (h) => h.toPar) * 18, length: L.length ? d3.mean(L, (h) => h.length) * 18 : null }; })
+    .sort((a, b) => b.holes - a.holes).map((d, i, A) => (d.tees === 'Unknown' && A.some((x) => x.course === d.course && x.tees !== 'Unknown') ? { ...d, label: `${d.course} · tees not noted` } : d)),
+});
 window.DNA_AX = [['Scoring', (d) => -d.per18], ['Birdies', (d) => d.birdie], ['Par or Better', (d) => d.pob], ['Good Drives', (d) => d.goodDrive], ['Good Approaches', (d) => d.goodAppr], ['Par 3s', (d) => (d.par3 == null ? null : -d.par3)], ['Par 5s', (d) => (d.par5 == null ? null : -d.par5)]];
 window.DNA_COL = ['#1f7a4d', '#8a4fd1', '#d4950a'];
 dash.draw('dnaPick', (el) => {
@@ -1546,7 +1563,8 @@ dash.draw('dna', (el) => {
   el.replaceChildren(svg.node(), tip.node);
 });
 dash.draw('difficulty', (el) => {
-  if (!GY.status(el, ['courseDNA'])) return; const D = dash.data('courseDNA').data.filter((d) => d.length); if (!D.length) return GY.empty(el);
+  const byTee = dash.params().diffBy !== 'course'; const src = byTee ? 'teeSets' : 'courseDNA';
+  if (!GY.status(el, [src])) return; const D = dash.data(src).data.filter((d) => d.length).map((d) => ({ ...d, label: d.label || d.course })); if (!D.length) return GY.empty(el);
   const W = el.clientWidth || 600, H = 300, m = { t: 14, r: 16, b: 38, l: 44 };
   const x = d3.scaleLinear().domain(d3.extent(D, (d) => d.length)).nice().range([m.l, W - m.r]); const y = d3.scaleLinear().domain(d3.extent([...D.map((d) => d.per18), 0])).nice().range([H - m.b, m.t]);
   const r = d3.scaleSqrt().domain([0, d3.max(D, (d) => d.holes)]).range([3, 16]);
@@ -1557,8 +1575,8 @@ dash.draw('difficulty', (el) => {
   svg.append('text').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').style('font-size', '11px').style('fill', 'var(--gy-mut)').text('Course length as you played it, yards');
   const tip = GY.tip(el);
   svg.append('g').selectAll('circle').data(D).join('circle').attr('cx', (d) => x(d.length)).attr('cy', (d) => y(d.per18)).attr('r', (d) => r(d.holes)).attr('fill', (d) => GY.toParColor(d.per18 / 18)).attr('fill-opacity', 0.9).style('stroke', 'var(--color-panel)').attr('stroke-width', 1.5).style('cursor', 'pointer')
-    .on('pointermove', (ev, d) => tip.show(ev, [d.course, `${GY.sign(d.per18, 1)} per 18 over ${d.holes} holes`, `${d3.format(',')(Math.round(d.length))} yds`])).on('pointerleave', () => tip.hide()).on('click', (ev, d) => GY.set({ course: d.course }));
-  svg.append('g').selectAll('text').data(D.filter((d) => d.holes >= 18)).join('text').attr('x', (d) => x(d.length) + r(d.holes) + 3).attr('y', (d) => y(d.per18) + 4).style('font-size', '10.5px').style('fill', 'var(--gy-fg)').text((d) => d.course.replace(/ - .*/, '').replace("John's Island Club", 'JI').slice(0, 18) + (d.course.includes(' - ') && d.course.startsWith('John') ? ' ' + d.course.split(' - ')[1][0] : ''));
+    .on('pointermove', (ev, d) => tip.show(ev, [d.label, `${GY.sign(d.per18, 1)} per 18 over ${d.holes} holes${d.rounds ? `, ${d.rounds} rounds` : ''}`, `${d3.format(',')(Math.round(d.length))} yds`])).on('pointerleave', () => tip.hide()).on('click', (ev, d) => GY.set(byTee ? { course: d.course, tees: d.tees } : { course: d.course }));
+  svg.append('g').selectAll('text').data(D.filter((d) => d.holes >= 18)).join('text').attr('x', (d) => x(d.length) + r(d.holes) + 3).attr('y', (d) => y(d.per18) + 4).style('font-size', '10.5px').style('fill', 'var(--gy-fg)').text((d) => (d.course.replace(/ - .*/, '').replace("John's Island Club", 'JI').slice(0, 18) + (d.course.includes(' - ') && d.course.startsWith('John') ? ' ' + d.course.split(' - ')[1][0] : '')) + (byTee && d.tees !== 'Unknown' ? ' ' + d.tees : byTee && d.label.includes('not noted') ? ' (no tees)' : ''));
   el.replaceChildren(svg.node(), tip.node);
 });
 dash.draw('best18Pick', (sel) => { const f = dash.data('fh'); if (f.status !== 'ok') return; const cs = d3.rollups(f.data, (v) => new Set(v.map((h) => h.hole)).size, (h) => h.course).filter(([, n]) => n >= 9).map(([c]) => c).sort();
@@ -1586,15 +1604,39 @@ dash.calc('wxBands', {
 ['temp', 'wind', 'rain'].forEach((k) => dash.draw('wx_' + k, (el) => { if (!GY.status(el, ['wxBands'])) return; const D = dash.data('wxBands').data.filter((d) => d.kind === k); if (!D.length) return GY.empty(el, 'Not enough holes in view.');
   stack100(el, D, RSEGS, RES_COLOR, (d) => `${GY.sign(d.per18, 1)} per 18 · ${d.rounds} rds`, 130); }));
 
+// Rounds with the selected partner
+dash.draw('partnerRounds', (el) => {
+  const who = dash.params().partner; if (!who) { el.replaceChildren(); el.style.display = 'none'; return; } el.style.display = '';
+  const f = dash.data('fr'), pr = dash.data('partners'), fh = dash.data('fh'); if (f.status !== 'ok' || pr.status !== 'ok' || fh.status !== 'ok') return;
+  const mine = new Map(pr.data.filter((x) => x.partner === who).map((x) => [x.roundId, x]));
+  const R = f.data.filter((r) => mine.has(r.id)).sort((a, b) => d3.ascending(a.date, b.date));
+  const byR = d3.group(fh.data, (h) => h.roundId);
+  const head = document.createElement('div'); head.className = 'gy-row'; const h = document.createElement('h3'); h.className = 'gy-h3'; h.textContent = `Every Round With ${who}`;
+  const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'gy-btn'; clr.textContent = 'Show everyone'; clr.onclick = () => GY.set({ partner: null }); head.append(h, clr);
+  const W = R.reduce((a, r) => a + r.toPar, 0); const sub = document.createElement('p'); sub.className = 'gy-note';
+  sub.textContent = `${R.length} round${R.length === 1 ? '' : 's'}, ${GY.sign(W)} in all. "Them" counts only the holes where their score was written down. Tap a round to open its scorecard.`;
+  const t = document.createElement('table'); t.className = 'gy-table';
+  const th = document.createElement('thead'); th.innerHTML = '<tr><th>Date</th><th>Course</th><th>Tees</th><th class="gy-num">Holes</th><th class="gy-num">You</th><th class="gy-num">Them</th><th class="gy-num">Differential</th><th>Result</th></tr>'; t.append(th);
+  const tb = document.createElement('tbody');
+  R.forEach((r) => { const x = mine.get(r.id); const n = +x.holes || 0; const you = r.toPar, them = n ? +x.partnerStrokes - +x.parOnHoles : null, diff = n ? +x.sawyerStrokes - +x.partnerStrokes : null;
+    const H = byR.get(r.id) || []; const youShared = n && n < (H.length || r.holes) ? ` (${GY.sign(+x.sawyerStrokes - +x.parOnHoles)} on those)` : '';
+    const tr = document.createElement('tr'); if (r.hasCard === 'yes') tr.onclick = () => GY.openRound(r.id); else tr.style.cursor = 'default';
+    [[GY.date(r.date), ''], [r.course, ''], [r.tees || '—', 'gy-dim'], [r.holes, 'gy-num'], [GY.sign(you), 'gy-num' + GY.redIf(you)],
+     [them == null ? '—' : `${GY.sign(them)}${n < r.holes ? ` thru ${n}` : ''}`, 'gy-num' + GY.redIf(them)], [diff == null ? '—' : GY.sign(diff) + youShared, 'gy-num' + GY.redIf(diff)],
+     [diff == null ? 'No score for them' : diff < 0 ? 'You won' : diff > 0 ? 'They won' : 'Tied', 'gy-dim']]
+      .forEach(([v, c]) => { const td = document.createElement('td'); td.textContent = v; td.className = c; tr.append(td); }); tb.append(tr); });
+  t.append(tb); const w = document.createElement('div'); w.className = 'gy-tablewrap'; w.append(t); el.replaceChildren(head, sub, w);
+});
+
 // Partner head to head cards
 dash.draw('h2h', (el) => {
   if (!GY.status(el, ['partnerStats'])) return; const D = dash.data('partnerStats').data.filter((d) => d.record !== '—'); if (!D.length) return GY.empty(el, 'No rounds with a partner\'s score in view.');
-  el.replaceChildren(...D.map((d) => { const c = document.createElement('div'); c.className = 'gy-h2h gy-click'; c.onclick = () => GY.set({ partner: d.partner });
+  el.replaceChildren(...D.map((d) => { const c = document.createElement('div'); c.className = 'gy-h2h gy-click'; c.onclick = () => { const on = dash.params().partner === d.partner; GY.set({ partner: on ? null : d.partner }); if (!on) setTimeout(() => document.querySelector('[data-draw="partnerRounds"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }; if (dash.params().partner === d.partner) c.classList.add('gy-sel');
     const n = document.createElement('b'); n.textContent = d.partner; const rec = document.createElement('p'); rec.className = 'gy-big'; rec.textContent = d.record; rec.style.color = d.wins > d.losses ? 'var(--gy-under)' : d.wins < d.losses ? 'var(--gy-over)' : 'var(--gy-fg)';
     const s = document.createElement('p'); s.className = 'gy-sub'; const dv = d.diff; const unit = d.shared >= 9 ? ` (${GY.sign(d.diffPer18, 1)} per 18)` : ` over ${d.shared} holes`;
     s.append('Differential '); const dd = document.createElement('b'); dd.textContent = GY.sign(dv); dd.className = GY.redIf(dv).trim(); s.append(dd, unit);
     const bar = document.createElement('div'); bar.className = 'gy-h2hbar'; const tot = d.wins + d.losses || 1; const a = document.createElement('i'); a.style.width = (100 * d.wins) / tot + '%'; a.style.background = 'var(--gy-under)'; const b = document.createElement('i'); b.style.width = (100 * d.losses) / tot + '%'; b.style.background = 'var(--gy-over)'; bar.append(a, b);
-    const m = document.createElement('p'); m.className = 'gy-sub'; m.textContent = `${d.rounds} round${d.rounds === 1 ? "" : "s"} · you ${GY.p18(d, 'your')}, them ${GY.p18(d, 'their')}${d.shared >= 9 ? ' per 18' : ''}`;
+    const m = document.createElement('p'); m.className = 'gy-sub'; m.textContent = `${d.rounds} round${d.rounds === 1 ? "" : "s"} · you ${GY.whole(d)}${d.wholeHoles >= 9 ? ' per 18' : ''} over the whole rounds`;
     c.append(n, rec, bar, s, m); return c; }));
 });
 </script>
@@ -1611,7 +1653,7 @@ dash.draw('courseRows', (el) => {
 dash.draw('partnerRows', (el) => {
   if (!GY.status(el, ['partnerStats'])) { el.replaceChildren(); return; } const p = dash.params();
   el.replaceChildren(...dash.data('partnerStats').data.map((d) => { const tr = document.createElement('tr'); tr.dataset.key = d.partner; if (p.partner === d.partner) tr.className = 'gy-on';
-    [[d.partner, ''], [d.rounds, 'gy-num'], [d.record, 'gy-num' + (d.wins > d.losses ? ' gy-under' : '')], [GY.p18(d, 'your'), 'gy-num' + GY.redIf(d.shared >= 9 ? d.yourPer18 : d.yourToPar)], [GY.p18(d, 'their'), 'gy-num' + GY.redIf(d.shared >= 9 ? d.theirPer18 : d.theirToPar)], [d.diff == null ? '—' : GY.sign(d.diff) + (d.shared >= 9 ? ` (${GY.sign(d.diffPer18, 1)}/18)` : ''), 'gy-num' + GY.redIf(d.diff)], [d.shared || '—', 'gy-num gy-dim'], [d.topCourse, 'gy-dim']]
+    [[d.partner, ''], [d.rounds, 'gy-num'], [d.record, 'gy-num' + (d.wins > d.losses ? ' gy-under' : '')], [GY.whole(d), 'gy-num' + GY.redIf(d.wholeHoles >= 9 ? d.wholePer18 : d.wholeToPar)], [GY.p18(d, 'their'), 'gy-num' + GY.redIf(d.shared >= 9 ? d.theirPer18 : d.theirToPar)], [d.diff == null ? '—' : GY.sign(d.diff) + (d.shared >= 9 ? ` (${GY.sign(d.diffPer18, 1)}/18)` : ''), 'gy-num' + GY.redIf(d.diff)], [d.shared || '—', 'gy-num gy-dim'], [d.topCourse, 'gy-dim']]
       .forEach(([v, c]) => { const x = document.createElement('td'); x.textContent = v; x.className = c; tr.appendChild(x); });
     tr.onclick = () => GY.set({ partner: p.partner === d.partner ? null : d.partner }); return tr; }));
 });
