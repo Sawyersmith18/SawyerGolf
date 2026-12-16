@@ -215,11 +215,11 @@ section[id] { scroll-margin-top: 110px; }
 .gy-h2hbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--gy-soft); gap: 2px; margin-bottom: 6px; }
 .gy-h2hbar i { display: block; height: 100%; }
 .gy-wxg { margin-top: 12px; }
-.gy-table th[data-sort] { cursor: pointer; user-select: none; white-space: nowrap; }
-.gy-table th[data-sort]:hover { color: var(--gy-fg); }
-.gy-table th[data-sort]::after { content: ' ↕'; opacity: .35; font-size: .85em; }
-.gy-table th[data-sort][aria-sort="ascending"]::after { content: ' ↑'; opacity: 1; }
-.gy-table th[data-sort][aria-sort="descending"]::after { content: ' ↓'; opacity: 1; }
+.gy-table th.gy-sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+.gy-table th.gy-sortable:hover { color: var(--gy-fg); }
+.gy-table th.gy-sortable::after { content: ' ↕'; opacity: .35; font-size: .85em; }
+.gy-table th.gy-sortable[aria-sort="ascending"]::after { content: ' ↑'; opacity: 1; }
+.gy-table th.gy-sortable[aria-sort="descending"]::after { content: ' ↓'; opacity: 1; }
 .gy-mstrip { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 8px; }
 .gy-mstrip div { min-width: 46px; padding: 4px 6px; border-radius: 4px; text-align: center; font-size: var(--cds-font-size-caption); line-height: 1.25; }
 .gy-mstrip b { display: block; }
@@ -267,7 +267,8 @@ section[id] { scroll-margin-top: 110px; }
 .gy-lede-sm { font-size: 16px; margin: 8px 0 12px; }
 .gy-pivot td { text-align: center; min-width: 58px; } .gy-pivot th { white-space: nowrap; } .gy-pivot tbody th { text-align: left; }
 .gy-pivot .gy-pvall th, .gy-pivot .gy-pvall td { border-top: 2px solid var(--gy-fg); font-weight: 600; } .gy-pivot .gy-pvtot { border-left: 2px solid var(--gy-fg); font-weight: 600; }
-[data-draw="pivot"] { position: relative; }
+[data-draw="pivot"] { position: relative; } .gy-pivot thead th { text-align: center; }
+.gy-scrollbox { max-height: 340px; overflow-y: auto; } .gy-scrollbox thead th { position: sticky; top: 0; background: var(--gy-panel); }
 </style>
 
 <div class="gy">
@@ -540,7 +541,7 @@ section[id] { scroll-margin-top: 110px; }
     <p class="gy-lede gy-lede-sm" data-draw="histSummary" data-source="courseHist">—</p>
     <div data-draw="histCard" data-source="courseHist"></div>
     <h3 class="gy-h3">Rounds There</h3>
-    <div class="gy-tablewrap"><table class="gy-table gy-nosort" data-source="courseHist">
+    <div class="gy-tablewrap gy-scrollbox"><table class="gy-table gy-nosort" data-source="courseHist">
       <thead><tr><th>Date</th><th>Tees</th><th class="gy-num">Holes</th><th class="gy-num">To Par</th><th>Kind</th></tr></thead>
       <tbody data-draw="histRounds"></tbody></table></div>
   </section>
@@ -1974,7 +1975,12 @@ dash.draw('difficulty', (el) => {
     axY: (ys) => (g) => g.call(d3.axisLeft(ys).ticks(6).tickFormat((v) => GY.sign(v))).call((q) => q.select('.domain').remove()),
     place: (xs, ys) => { zero.attr('x1', m.l).attr('x2', W - m.r).attr('y1', ys(0)).attr('y2', ys(0));
       circ.attr('cx', (d) => xs(d.length)).attr('cy', (d) => ys(d.per18));
-      const zoomed = xs !== x; labs.attr('x', (d) => xs(d.length) + r(d.holes) + 3).attr('y', (d) => ys(d.per18) + 4).style('display', (d) => (zoomed || d.holes >= 18 ? null : 'none')); } });
+      const zoomed = xs !== x; labs.attr('x', (d) => xs(d.length) + r(d.holes) + 3).attr('y', (d) => ys(d.per18) + 4).style('display', (d) => (zoomed || d.holes >= 18 ? null : 'none'));
+      const placed = []; labs.filter(function () { return this.style.display !== 'none'; }).nodes().map((n) => ({ n, d: d3.select(n).datum() })).sort((a2, b2) => b2.d.holes - a2.d.holes).forEach(({ n, d }) => {
+        const w0 = short(d).length * 5.9; let bx = { x: +n.getAttribute('x'), y: +n.getAttribute('y') - 10, w: w0, h: 12 }; n.setAttribute('text-anchor', 'start');
+        if (bx.x + w0 > W - m.r + 4) { const lx = +n.getAttribute('x') - 2 * r(d.holes) - 6; n.setAttribute('x', lx); n.setAttribute('text-anchor', 'end'); bx = { ...bx, x: lx - w0 }; }
+        const hit = placed.some((q) => bx.x < q.x + q.w && q.x < bx.x + bx.w && bx.y < q.y + q.h && q.y < bx.y + bx.h);
+        if (hit) n.style.display = 'none'; else placed.push(bx); }); } });
   el.replaceChildren(bar, svg.node(), tip.node);
 });
 dash.draw('best18Pick', (sel) => { const f = dash.data('fh'); if (f.status !== 'ok') return; const cs = d3.rollups(f.data, (v) => new Set(v.map((h) => h.hole)).size, (h) => h.course).filter(([, n]) => n >= 9).map(([c]) => c).sort();
@@ -2072,7 +2078,7 @@ dash.draw('partnerRows', (el) => {
       const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)); return st.dir * c; });
     table._busy = true; rows.forEach((r) => tb.appendChild(r)); table._busy = false; };
   const setup = (table) => { if (table._sortable || table.classList.contains('gy-nosort')) return; table._sortable = true; const ths = [...(table.tHead?.rows[0]?.cells || [])];
-    ths.forEach((th, i) => { th.dataset.sort = ''; th.tabIndex = 0; th.setAttribute('role', 'columnheader');
+    ths.forEach((th, i) => { th.classList.add('gy-sortable'); th.tabIndex = 0;
       const go = () => { const cur = table._sort; const dir = cur && cur.i === i ? -cur.dir : 1; table._sort = { i, dir };
         ths.forEach((h) => h.removeAttribute('aria-sort')); th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending'); apply(table); };
       th.addEventListener('click', go); th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
@@ -2098,7 +2104,7 @@ dash.calc('milestones', {
     const per = (count) => count / carded; // per carded round
     const out = [];
     const add = (k, have, target, rate, unit, sub) => out.push({ k, have, target, left: Math.max(0, target - have), rounds: rate > 0 ? Math.ceil(Math.max(0, target - have) / rate) : null, unit, sub: sub || '' });
-    add('Career Rounds', R.length, next(R.length, 25), 1, 'rounds');
+    add('Career Rounds', rounds.length, next(rounds.length, 25), 1, 'rounds');
     const bir = H.filter((h) => h.toPar < 0).length; add('Career Birdies or Better', bir, next(bir, 50), per(bir), 'birdies');
     const und = R.filter((r) => +r.toPar < 0 && +r.holes >= 9).length; add('Rounds Under Par', und, next(und, 5), und / R.length, 'rounds');
     const eag = H.filter((h) => h.toPar <= -2).length; add('Eagles', eag, eag + 1, per(eag), 'eagles');
