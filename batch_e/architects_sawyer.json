@@ -1,0 +1,166 @@
+{
+ "courses": {
+  "Wynstone": {
+   "architect": "Jack Nicklaus",
+   "note": "",
+   "conf": "confirmed",
+   "src": "https://www.top100golfcourses.com/golf-course/wynstone"
+  },
+  "Whistling Straits - Irish": {
+   "architect": "Pete Dye",
+   "note": "With Alice Dye",
+   "conf": "confirmed",
+   "src": "https://en.wikipedia.org/wiki/Whistling_Straits"
+  },
+  "Whistling Straits - Straits": {
+   "architect": "Pete Dye",
+   "note": "With Alice Dye",
+   "conf": "confirmed",
+   "src": "https://en.wikipedia.org/wiki/Whistling_Straits"
+  },
+  "Suncadia - Prospector": {
+   "architect": "Arnold Palmer",
+   "note": "Prospector Course",
+   "conf": "confirmed",
+   "src": "https://www.top100golfcourses.com/golf-course/suncadia-prospector"
+  },
+  "Trophy Lake": {
+   "architect": "John Fought",
+   "note": "Opened 1999",
+   "conf": "confirmed",
+   "src": "https://www.top100golfcourses.com/golf-course/trophy-lake"
+  },
+  "Salish Hills": {
+   "architect": "Gene Bates",
+   "note": "Listed here as Salish Hills; the course is Salish Cliffs, opened 2011",
+   "conf": "confirmed",
+   "src": "https://www.top100golfcourses.com/golf-course/salish-cliffs"
+  },
+  "Newcastle - Coal Creek": {
+   "architect": "Bob Cupp & Fred Couples",
+   "note": "Coal Creek Course, opened 1999",
+   "conf": "confirmed",
+   "src": "https://newcastlegolf.com/history/"
+  },
+  "Gamble Sands": {
+   "architect": "David McLay Kidd",
+   "note": "Opened 2014",
+   "conf": "confirmed",
+   "src": "https://www.top100golfcourses.com/golf-course/gamble-sands"
+  },
+  "Deerfield": {
+   "architect": "Larry Packard",
+   "note": "GolfPass and golfn list Roger Packard; GolfLink and IllinoisGolf list Larry",
+   "conf": "confirmed",
+   "src": "https://www.golflink.com/golf-courses/il/deerfield/deerfield-golf-club"
+  },
+  "Bellevue": {
+   "architect": "David Kent",
+   "note": "Opened 1968",
+   "conf": "confirmed",
+   "src": "https://foretee.com/courses/washington/bellevue/usa/bellevue-municipal-golf-course/2794"
+  },
+  "Makray": {
+   "architect": "Harry Vignocchi",
+   "note": "Opened early 2000s",
+   "conf": "confirmed",
+   "src": "https://www.golflink.com/golf-courses/il/barrington/makray-memorial-golf-club"
+  },
+  "Chambers Bay": {
+   "architect": "Robert Trent Jones Jr.",
+   "note": "",
+   "conf": "confirmed",
+   "src": "https://en.wikipedia.org/wiki/Chambers_Bay"
+  },
+  "Gold Mountain - Olympic": {
+   "architect": "John Harbottle III",
+   "note": "Olympic Course, opened 1996",
+   "conf": "confirmed",
+   "src": "https://www.golflink.com/golf-courses/wa/bremerton/gold-mountain-golf-course"
+  },
+  "Washington National": {
+   "architect": "John Fought",
+   "note": "Opened 2000",
+   "conf": "confirmed",
+   "src": "https://www.golflink.com/golf-courses/wa/auburn/washington-national-golf-club"
+  },
+  "Pumpkin Ridge - Ghost Creek": {
+   "architect": "Bob Cupp & John Fought",
+   "note": "Ghost Creek, opened 1992",
+   "conf": "confirmed",
+   "src": "https://en.wikipedia.org/wiki/Pumpkin_Ridge_Golf_Club"
+  },
+  "Coeur d'Alene": {
+   "architect": "Scott Miller",
+   "note": "Opened 1991",
+   "conf": "confirmed",
+   "src": "https://en.wikipedia.org/wiki/Coeur_d'Alene_Resort"
+  },
+  "Sunset Valley": {
+   "architect": "Rick Jacobson",
+   "note": "Jacobson 2018 rebuild of a 1920s course, after work by Dick Nugent (1977) and Bob Lohmann (1989); original designer not found",
+   "conf": "confirmed",
+   "src": "https://www.golfcoursearchitecture.net/content2/jacobson-completes-major-renovation-of-sunset-valley"
+  },
+  "The Home Course": {
+   "architect": "Mike Asmundson",
+   "note": "Opened 2007",
+   "conf": "confirmed",
+   "src": "https://en.wikipedia.org/wiki/The_Home_Course"
+  },
+  "John's Island Club - North": {
+   "architect": "Pete Dye",
+   "note": "North Course; Golf Digest also lists Craig Schreiner",
+   "conf": "confirmed",
+   "src": "https://www.golfdigest.com/courses/fl/johns-island-club-north-and-south-courses-north"
+  },
+  "John's Island Club - South": {
+   "architect": "Pete Dye & Jack Nicklaus",
+   "note": "South Course, opened 1970; GolfLink also lists Craig Schreiner",
+   "conf": "listed",
+   "src": "https://nicklausdesign.com/course/johnsisland/"
+  },
+  "John's Island Club - West": {
+   "architect": "Tom Fazio",
+   "note": "West Course",
+   "conf": "confirmed",
+   "src": "https://www.top100golfcourses.com/golf-course/johns-island-west"
+  },
+  "Pasadena Yacht and Country Club": {
+   "architect": "Wayne Stiles & John Van Kleek",
+   "note": "Opened 1920s; Arnold Palmer's firm renovated it (club says 1980s)",
+   "conf": "confirmed",
+   "src": "https://pyccgolf.clubhouseonline-e3.com/Club-Info/Guests.aspx"
+  },
+  "Blackwolf Run - The Baths (par 3)": {
+   "architect": "Chris Lutzke & Herb Kohler",
+   "note": "Par-3 course, opened 2021",
+   "conf": "confirmed",
+   "src": "https://golf.com/travel/the-baths-at-blackwolf-run-par-3-course/"
+  },
+  "Gamble Sands - Quicksands (par 3)": {
+   "architect": "David McLay Kidd",
+   "note": "Quicksands par-3 course, opened 2021",
+   "conf": "confirmed",
+   "src": "https://www.golfcoursearchitecture.net/content/gamble-sands-opens-short-course-designed-by-david-mclay-kidd"
+  },
+  "Winnetka Par 3": {
+   "architect": "C.D. Wagstaff",
+   "note": "Par-3 course added 1930s; Rick Jacobson renovation 2024. GolfPass credits William Langford",
+   "conf": "listed",
+   "src": "https://www.chicagogolfreport.com/?p=33853"
+  },
+  "Winnetka": {
+   "architect": "William Langford",
+   "note": "Opened 1917; Rick Jacobson renovation 2024",
+   "conf": "confirmed",
+   "src": "https://www.chicagogolfreport.com/?p=33853"
+  },
+  "Canal Shores": {
+   "architect": "Todd Quitno",
+   "note": "Quitno rebuild opened 2024; opened 1919, Tom Bendelow redesign 1920s",
+   "conf": "confirmed",
+   "src": "https://www.canalshores.org/2024/06/18/canal-shores-re-brands-as-the-evans-at-canal-shores/"
+  }
+ }
+}
