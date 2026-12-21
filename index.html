@@ -293,6 +293,7 @@ section[id] { scroll-margin-top: 110px; }
       <div class="gy-fgroup">When and Where</div>
       <label>Month<select class="dash-select" data-draw="fMonth" data-source="rAll"></select></label>
       <label>Course<select class="dash-select" data-draw="fCourse" data-source="rAll"></select></label>
+      <label>Architect<select class="dash-select" data-draw="fArch" data-source="rAll"></select></label>
       <label>Tees<select class="dash-select" data-draw="fTees" data-source="rAll"></select></label>
       <label>Region<select class="dash-select" data-draw="fRegion" data-source="rAll"></select></label>
       <label>Home or Away<select class="dash-select" data-f="home"><option value="">All</option><option>Home (Wynstone)</option><option>Away</option></select></label>
@@ -537,7 +538,7 @@ section[id] { scroll-margin-top: 110px; }
 
   <section id="architects" class="gy-card" data-embeddable>
     <h2 class="gy-h2">By Architect</h2>
-    <p class="gy-note">How you score on each designer's courses, per 18 so 9-hole and 18-hole rounds compare fairly. Courses with two designers count for both (John's Island South, Pumpkin Ridge, Coal Creek, Pasadena). Par-3 courses count toward rounds but not scoring. Your other filters apply, but the course filter doesn't, so every designer stays in view. * = designer listed by one source, not fully confirmed.</p>
+    <p class="gy-note">How you score on each designer's courses, per 18 so 9-hole and 18-hole rounds compare fairly. Courses with two designers count for both (John's Island South, Pumpkin Ridge, Coal Creek, Pasadena). Par-3 courses count toward rounds but not scoring. Click a dot or row to filter the whole page to that architect, or use Architect in the filters. Your other filters apply here, but course and architect don't, so every designer stays in view. * = designer listed by one source, not fully confirmed.</p>
     <div class="gy-row"><label>Show<select class="dash-select" data-p="archMin"><option value="36">At least 36 holes</option><option value="0">Every architect</option></select></label></div>
     <div class="gy-chart" data-draw="archChart" data-source="archStats"></div>
     <div class="gy-tablewrap">
@@ -682,6 +683,7 @@ window.GY = {
   passRound(r, p) {
     if (p.month && r.month !== p.month) return false;
     if (p.course && r.course !== p.course) return false;
+    if (p.arch && !(window.GY_ARCH && GY.archSplit(GY_ARCH[r.course] || '').includes(p.arch))) return false;
     if (p.tees && (r.tees || 'Unknown') !== p.tees) return false;
     if (p.region && r.region !== p.region) return false;
     if (p.grass && r.grass !== p.grass) return false;
@@ -997,7 +999,7 @@ dash.calc('fhAll', {
   description: 'Like holes in view, but ignoring the course and tees filters, so course comparisons always show every course.',
   inputs: ['hAll'],
   fn: (holes) => {
-    const p = { ...dash.params(), course: null, tees: null }, y = GY.year(holes);
+    const p = { ...dash.params(), course: null, tees: null, arch: null }, y = GY.year(holes);
     return holes.filter((h) => GY.inYear(h, y)).map((h) => ({ ...h, par: +h.par, score: +h.score, toPar: +h.toPar, hole: +h.hole, length: num(h.length), hcp: num(h.hcp),
       yards: num(h.yards), prevToPar: num(h.prevToPar), tempF: num(h.tempF), windMph: num(h.windMph), rainIn: num(h.rainIn), roundHoles: num(h.roundHoles) }))
       .filter((h) => GY.passHole(h, p));
@@ -1198,8 +1200,8 @@ dash.calc('partnerStats', {
 
 <script>
 // Filter controls: listeners only, plus drawings for anything data decides.
-const FKEYS = ['month', 'course', 'tees', 'region', 'home', 'style', 'grass', 'fairways', 'fmt', 'format', 'company', 'partner', 'temp', 'wind', 'rain', 'par', 'nine', 'hcp', 'drive', 'appr', 'band'];
-const FNAME = { month: '', course: '', tees: 'Tees: ', region: '', home: '', style: '', grass: 'Greens: ', fairways: 'Fairways: ', fmt: '', format: '', company: '', partner: 'With ', temp: '', wind: '', rain: '', par: 'Par ', nine: '', hcp: 'Hcp ', drive: 'Drive ', appr: 'Approach ', band: 'In from ' };
+const FKEYS = ['month', 'course', 'arch', 'tees', 'region', 'home', 'style', 'grass', 'fairways', 'fmt', 'format', 'company', 'partner', 'temp', 'wind', 'rain', 'par', 'nine', 'hcp', 'drive', 'appr', 'band'];
+const FNAME = { month: '', course: '', arch: 'Architect: ', tees: 'Tees: ', region: '', home: '', style: '', grass: 'Greens: ', fairways: 'Fairways: ', fmt: '', format: '', company: '', partner: 'With ', temp: '', wind: '', rain: '', par: 'Par ', nine: '', hcp: 'Hcp ', drive: 'Drive ', appr: 'Approach ', band: 'In from ' };
 document.querySelectorAll('select[data-f]').forEach((s) => s.addEventListener('change', () => GY.set({ [s.dataset.f]: s.value || null })));
 document.querySelectorAll('select[data-p]').forEach((s) => s.addEventListener('change', () => GY.set({ [s.dataset.p]: s.value })));
 let lenFrame = 0;
@@ -2350,8 +2352,9 @@ GY.archSplit = (a) => a.replace(/ and /g, ' & ').split('&').map((x) => x.trim())
 dash.calc('archStats', {
   title: 'Scoring by course architect',
   description: 'For each designer: rounds in view at their courses, and per 18, birdie+ and bogey+ rates and par 3/4/5 averages over scorecard holes in view (course filter ignored). Co-designed courses count for each designer.',
-  inputs: ['fhAll', 'fr'],
-  fn: (fh, fr) => {
+  inputs: ['fhAll', 'rAll'],
+  fn: (fh, rAll) => {
+    const pq = { ...dash.params(), course: null, tees: null, arch: null }, yy = GY.year(rAll), fr = rAll.filter((r) => GY.inYear(r, yy) && GY.passRound(r, pq));
     const st = (hs) => { const n = hs.length, tp = d3.sum(hs, (h) => h.toPar); const bp = (k) => { const x = hs.filter((h) => h.par === k); return x.length ? d3.mean(x, (h) => h.toPar) : null; };
       return { holes: n, per18: n ? 18 * tp / n : null, birdie: n ? hs.filter((h) => h.toPar < 0).length / n : null, bogey: n ? hs.filter((h) => h.toPar > 0).length / n : null, p3: bp(3), p4: bp(4), p5: bp(5) }; };
     const all = st(fh), m = new Map();
@@ -2379,9 +2382,16 @@ dash.draw('archChart', (el) => {
   svg.append('g').selectAll('line').data(D).join('line').attr('x1', x(avg)).attr('x2', (d) => x(d.per18)).attr('y1', cy).attr('y2', cy).style('stroke', col).attr('stroke-width', 2).attr('stroke-opacity', (d) => (faint(d) ? 0.3 : 0.6));
   const tip = GY.tip(el);
   svg.append('g').selectAll('circle').data(D).join('circle').attr('cx', (d) => x(d.per18)).attr('cy', cy).attr('r', (d) => r(d.holes)).style('fill', col).attr('fill-opacity', (d) => (faint(d) ? 0.35 : 1)).style('stroke', 'var(--gy-card, #fff)').attr('stroke-width', 2)
-    .on('pointermove', (ev, d) => tip.show(ev, [d.architect, `${GY.sign(d.per18, 1)} per 18 on ${d.holes} holes`, `${GY.sign(d.vs, 1)} vs your average`, d.courses.replace(/; /g, ', '), ...(faint(d) ? ['Small sample: under 36 holes'] : [])])).on('pointerleave', () => tip.hide());
+    .on('pointermove', (ev, d) => tip.show(ev, [d.architect, `${GY.sign(d.per18, 1)} per 18 on ${d.holes} holes`, `${GY.sign(d.vs, 1)} vs your average`, d.courses.replace(/; /g, ', '), ...(faint(d) ? ['Small sample: under 36 holes'] : [])])).on('pointerleave', () => tip.hide())
+    .style('cursor', 'pointer').on('click', (ev, d) => { tip.hide(); const cur = dash.params().arch; GY.set({ arch: cur === d.architect ? null : d.architect }); });
   svg.append('g').selectAll('text').data(D).join('text').attr('class', 'gy-val').attr('x', (d) => (d.per18 >= avg ? x(d.per18) + r(d.holes) + 5 : x(d.per18) - r(d.holes) - 5)).attr('text-anchor', (d) => (d.per18 >= avg ? 'start' : 'end')).attr('y', (d) => cy(d) + 4).text((d) => GY.sign(d.per18, 1));
   el.replaceChildren(svg.node(), tip.node);
+});
+dash.draw('fArch', (sel) => {
+  const r = dash.data('rAll'); const rows = r.status === 'ok' ? r.data : []; const y = rows.length ? GY.year(rows) : null;
+  const vals = [...new Set(rows.filter((x) => !y || GY.inYear(x, y)).flatMap((x) => GY.archSplit(GY_ARCH[x.course] || '')))].sort();
+  sel.replaceChildren(new Option('All architects', ''), ...vals.map((v) => new Option(v, v))); sel.value = dash.params().arch ?? '';
+  sel.onchange = () => GY.set({ arch: sel.value || null });
 });
 dash.draw('archRows', (el) => {
   if (!GY.status(el, ['archStats'])) { el.replaceChildren(); return; }
@@ -2389,7 +2399,9 @@ dash.draw('archRows', (el) => {
   el.replaceChildren(...dash.data('archStats').data.map((d) => { const tr = document.createElement('tr');
     [[d.architect + (d.listed ? '*' : ''), ''], [d.rounds, 'gy-num'], [d.holes || '—', 'gy-num'], [sg(d.per18, 1), 'gy-num' + red(d.per18)], [sg(d.vs, 1), 'gy-num' + red(d.vs)], [pc(d.birdie), 'gy-num'], [pc(d.bogey), 'gy-num'],
       [sg(d.p3, 2), 'gy-num' + red(d.p3, 2)], [sg(d.p4, 2), 'gy-num' + red(d.p4, 2)], [sg(d.p5, 2), 'gy-num' + red(d.p5, 2)], [d.courses.replace(/; /g, ', '), 'gy-dim']]
-      .forEach(([v, c]) => { const x = document.createElement('td'); x.textContent = v; x.className = c; tr.appendChild(x); }); return tr; }));
+      .forEach(([v, c]) => { const x = document.createElement('td'); x.textContent = v; x.className = c; tr.appendChild(x); });
+    const cur = dash.params().arch; if (cur === d.architect) tr.className = 'gy-on'; tr.style.cursor = 'pointer';
+    tr.onclick = () => GY.set({ arch: cur === d.architect ? null : d.architect }); return tr; }));
 });
 </script>
 
