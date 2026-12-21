@@ -535,6 +535,19 @@ section[id] { scroll-margin-top: 110px; }
     </div>
   </section>
 
+  <section id="architects" class="gy-card" data-embeddable>
+    <h2 class="gy-h2">By Architect</h2>
+    <p class="gy-note">How you score on each designer's courses, per 18 so 9-hole and 18-hole rounds compare fairly. Courses with two designers count for both (John's Island South, Pumpkin Ridge, Coal Creek, Pasadena). Par-3 courses count toward rounds but not scoring. Your other filters apply, but the course filter doesn't, so every designer stays in view. * = designer listed by one source, not fully confirmed.</p>
+    <div class="gy-row"><label>Show<select class="dash-select" data-p="archMin"><option value="36">At least 36 holes</option><option value="0">Every architect</option></select></label></div>
+    <div class="gy-chart" data-draw="archChart" data-source="archStats"></div>
+    <div class="gy-tablewrap">
+      <table class="gy-table" data-source="archStats">
+        <thead><tr><th>Architect</th><th class="gy-num">Rounds</th><th class="gy-num">Holes</th><th class="gy-num">Per 18</th><th class="gy-num">Vs Your Avg</th><th class="gy-num">Birdie+ %</th><th class="gy-num">Bogey+ %</th><th class="gy-num">Par 3s</th><th class="gy-num">Par 4s</th><th class="gy-num">Par 5s</th><th>Courses</th></tr></thead>
+        <tbody data-draw="archRows"></tbody>
+      </table>
+    </div>
+  </section>
+
   <section id="coursehist" class="gy-card" data-embeddable>
     <h2 class="gy-h2">Course History</h2>
     <p class="gy-note">Pick a course to see every round there and your average on each hole, laid out like a scorecard. Hover a hole for how often you played it.</p>
@@ -2327,6 +2340,56 @@ dash.draw('pivot', (el) => {
       td.onpointermove = (ev) => tip.show(ev, [`${r.row} · ${colName}`, `${M.label}: ${M.fmt(c.v)}`, `${d3.format(',')(c.n)} holes${small ? ', too few to color' : ''}`]);
       td.onpointerleave = () => tip.hide(); }); });
   const w = document.createElement('div'); w.className = 'gy-tablewrap'; w.appendChild(t); el.replaceChildren(w, tip.node);
+});
+</script>
+<script>
+/* By Architect. Course -> architect from SawyerGolf batch_e/architects_sawyer.json */
+window.GY_ARCH = {"Wynstone": "Jack Nicklaus", "Whistling Straits - Irish": "Pete Dye", "Whistling Straits - Straits": "Pete Dye", "Suncadia - Prospector": "Arnold Palmer", "Trophy Lake": "John Fought", "Salish Hills": "Gene Bates", "Newcastle - Coal Creek": "Bob Cupp & Fred Couples", "Gamble Sands": "David McLay Kidd", "Deerfield": "Larry Packard", "Bellevue": "David Kent", "Makray": "Harry Vignocchi", "Chambers Bay": "Robert Trent Jones Jr.", "Gold Mountain - Olympic": "John Harbottle III", "Washington National": "John Fought", "Pumpkin Ridge - Ghost Creek": "Bob Cupp & John Fought", "Coeur d'Alene": "Scott Miller", "Sunset Valley": "Rick Jacobson", "The Home Course": "Mike Asmundson", "John's Island Club - North": "Pete Dye", "John's Island Club - South": "Pete Dye & Jack Nicklaus", "John's Island Club - West": "Tom Fazio", "Pasadena Yacht and Country Club": "Wayne Stiles & John Van Kleek", "Blackwolf Run - The Baths (par 3)": "Chris Lutzke & Herb Kohler", "Gamble Sands - Quicksands (par 3)": "David McLay Kidd", "Winnetka Par 3": "C.D. Wagstaff", "Winnetka": "William Langford", "Canal Shores": "Todd Quitno"};
+window.GY_ARCH_LISTED = new Set(["John's Island Club - South", "Winnetka Par 3"]);
+GY.archSplit = (a) => a.replace(/ and /g, ' & ').split('&').map((x) => x.trim()).filter(Boolean);
+dash.calc('archStats', {
+  title: 'Scoring by course architect',
+  description: 'For each designer: rounds in view at their courses, and per 18, birdie+ and bogey+ rates and par 3/4/5 averages over scorecard holes in view (course filter ignored). Co-designed courses count for each designer.',
+  inputs: ['fhAll', 'fr'],
+  fn: (fh, fr) => {
+    const st = (hs) => { const n = hs.length, tp = d3.sum(hs, (h) => h.toPar); const bp = (k) => { const x = hs.filter((h) => h.par === k); return x.length ? d3.mean(x, (h) => h.toPar) : null; };
+      return { holes: n, per18: n ? 18 * tp / n : null, birdie: n ? hs.filter((h) => h.toPar < 0).length / n : null, bogey: n ? hs.filter((h) => h.toPar > 0).length / n : null, p3: bp(3), p4: bp(4), p5: bp(5) }; };
+    const all = st(fh), m = new Map();
+    const get = (a) => { if (!m.has(a)) m.set(a, { architect: a, courses: new Set(), rounds: 0, hs: [] }); return m.get(a); };
+    for (const r of fr) { const a = GY_ARCH[r.course]; if (!a) continue; for (const x of GY.archSplit(a)) { const o = get(x); o.rounds++; o.courses.add(r.course); } }
+    for (const h of fh) { const a = GY_ARCH[h.course]; if (!a) continue; for (const x of GY.archSplit(a)) { const o = get(x); o.hs.push(h); o.courses.add(h.course); } }
+    return [...m.values()].map((o) => { const s = st(o.hs); return { architect: o.architect, rounds: o.rounds, courses: [...o.courses].sort().join('; '),
+      listed: [...o.courses].some((c) => GY_ARCH_LISTED.has(c)), ...s, vs: s.per18 == null || all.per18 == null ? null : s.per18 - all.per18, avg: all.per18 }; })
+      .sort((a, b) => b.rounds - a.rounds || b.holes - a.holes);
+  },
+});
+dash.draw('archChart', (el) => {
+  if (!GY.status(el, ['archStats'])) return; const min = +(dash.params().archMin ?? 36);
+  const D = dash.data('archStats').data.filter((d) => d.holes > 0 && d.holes >= min).sort((a, b) => a.per18 - b.per18); if (!D.length) return GY.empty(el);
+  const avg = D[0].avg, W = el.clientWidth || 600, rowH = 30, m = { t: 26, r: 50, b: 22, l: Math.min(190, W * 0.36) }, H = m.t + m.b + D.length * rowH;
+  const x = d3.scaleLinear().domain(d3.extent([...D.map((d) => d.per18), avg, 0])).nice().range([m.l, W - m.r]);
+  const y = d3.scaleBand().domain(D.map((d) => d.architect)).range([m.t, H - m.b]).padding(0.2);
+  const r = d3.scaleSqrt().domain([0, d3.max(D, (d) => d.holes)]).range([3, 12]);
+  const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Scoring per 18 by architect against your average');
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(6).tickFormat((v) => GY.sign(v)));
+  svg.append('line').attr('x1', x(avg)).attr('x2', x(avg)).attr('y1', m.t - 6).attr('y2', H - m.b).style('stroke', 'var(--gy-fg)').attr('stroke-dasharray', '4 3');
+  svg.append('text').attr('x', x(avg)).attr('y', m.t - 10).attr('text-anchor', 'middle').style('fill', 'var(--gy-fg)').style('font-weight', 600).text(`Your average ${GY.sign(avg, 1)}`);
+  const cy = (d) => y(d.architect) + y.bandwidth() / 2, col = (d) => (d.per18 <= avg ? UNDER : OVER), faint = (d) => d.holes < 36;
+  svg.append('g').selectAll('text').data(D).join('text').attr('x', m.l - 10).attr('y', (d) => cy(d) + 4).attr('text-anchor', 'end').text((d) => d.architect);
+  svg.append('g').selectAll('line').data(D).join('line').attr('x1', x(avg)).attr('x2', (d) => x(d.per18)).attr('y1', cy).attr('y2', cy).style('stroke', col).attr('stroke-width', 2).attr('stroke-opacity', (d) => (faint(d) ? 0.3 : 0.6));
+  const tip = GY.tip(el);
+  svg.append('g').selectAll('circle').data(D).join('circle').attr('cx', (d) => x(d.per18)).attr('cy', cy).attr('r', (d) => r(d.holes)).style('fill', col).attr('fill-opacity', (d) => (faint(d) ? 0.35 : 1)).style('stroke', 'var(--gy-card, #fff)').attr('stroke-width', 2)
+    .on('pointermove', (ev, d) => tip.show(ev, [d.architect, `${GY.sign(d.per18, 1)} per 18 on ${d.holes} holes`, `${GY.sign(d.vs, 1)} vs your average`, d.courses.replace(/; /g, ', '), ...(faint(d) ? ['Small sample: under 36 holes'] : [])])).on('pointerleave', () => tip.hide());
+  svg.append('g').selectAll('text').data(D).join('text').attr('class', 'gy-val').attr('x', (d) => (d.per18 >= avg ? x(d.per18) + r(d.holes) + 5 : x(d.per18) - r(d.holes) - 5)).attr('text-anchor', (d) => (d.per18 >= avg ? 'start' : 'end')).attr('y', (d) => cy(d) + 4).text((d) => GY.sign(d.per18, 1));
+  el.replaceChildren(svg.node(), tip.node);
+});
+dash.draw('archRows', (el) => {
+  if (!GY.status(el, ['archStats'])) { el.replaceChildren(); return; }
+  const pc = (v) => (v == null ? '—' : Math.round(v * 100) + '%'), sg = (v, k) => (v == null ? '—' : Math.abs(v) < 0.5 * 10 ** -k ? 'E' : (v > 0 ? '+' : '\u2212') + Math.abs(v).toFixed(k)), red = (v, k = 1) => (v != null && v < -0.5 * 10 ** -k ? ' gy-under' : '');
+  el.replaceChildren(...dash.data('archStats').data.map((d) => { const tr = document.createElement('tr');
+    [[d.architect + (d.listed ? '*' : ''), ''], [d.rounds, 'gy-num'], [d.holes || '—', 'gy-num'], [sg(d.per18, 1), 'gy-num' + red(d.per18)], [sg(d.vs, 1), 'gy-num' + red(d.vs)], [pc(d.birdie), 'gy-num'], [pc(d.bogey), 'gy-num'],
+      [sg(d.p3, 2), 'gy-num' + red(d.p3, 2)], [sg(d.p4, 2), 'gy-num' + red(d.p4, 2)], [sg(d.p5, 2), 'gy-num' + red(d.p5, 2)], [d.courses.replace(/; /g, ', '), 'gy-dim']]
+      .forEach(([v, c]) => { const x = document.createElement('td'); x.textContent = v; x.className = c; tr.appendChild(x); }); return tr; }));
 });
 </script>
 
